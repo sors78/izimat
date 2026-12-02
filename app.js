@@ -1,0 +1,192 @@
+import { calculate, solveEquation, solveLinearSystem, formatNumber } from './math-engine.js';
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const state = { angleMode: 'rad', result: null, history: loadHistory() };
+const HISTORY_KEY = 'orange-math-history-v1';
+let toastTimer;
+
+function loadHistory() {
+  try { const data = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); return Array.isArray(data) ? data.slice(0,20) : []; }
+  catch { return []; }
+}
+function saveHistory() {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history.slice(0,20))); } catch { /* private browsing can disable storage */ }
+}
+function showToast(message) {
+  const node = $('#toast'); node.textContent = message; node.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('show'), 1900);
+}
+function setView(name) {
+  $$('.nav-tab').forEach(button => {
+    const active = button.dataset.view === name;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-current', active ? 'page' : 'false');
+  });
+  $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${name}`));
+  const hash = name === 'calc' ? '#calc' : `#${name}`;
+  if (location.hash !== hash) history.replaceState(null, '', hash);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function insertAtCursor(text) {
+  const input = $('#expression');
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? input.value.length;
+  input.setRangeText(text, start, end, 'end'); input.focus();
+}
+function calculateCurrent() {
+  const input = $('#expression');
+  const expression = input.value.trim();
+  const error = $('#calc-error');
+  error.textContent = '';
+  if (!expression) { $('#calc-result').textContent = '—'; state.result = null; return; }
+  try {
+    const value = calculate(expression, { angleMode: state.angleMode });
+    const formatted = formatNumber(value, 12);
+    $('#calc-result').textContent = formatted;
+    state.result = formatted;
+    const existing = state.history[0];
+    if (!existing || existing.expression !== expression || existing.result !== formatted) {
+      state.history.unshift({ expression, result: formatted, time: Date.now() });
+      state.history = state.history.slice(0,20); saveHistory(); renderHistory();
+    }
+  } catch (err) {
+    $('#calc-result').textContent = '—'; state.result = null;
+    error.textContent = err instanceof Error ? err.message : 'Не удалось вычислить выражение';
+  }
+}
+function renderHistory() {
+  const list = $('#history-list'); list.replaceChildren();
+  if (!state.history.length) {
+    const empty = document.createElement('div'); empty.className = 'empty-state'; empty.textContent = 'Здесь появятся ваши вычисления'; list.append(empty); return;
+  }
+  for (const item of state.history) {
+    const button = document.createElement('button'); button.className = 'history-item'; button.type = 'button';
+    const expression = document.createElement('span'); expression.className = 'history-expression'; expression.textContent = item.expression;
+    const result = document.createElement('span'); result.className = 'history-value'; result.textContent = `= ${item.result}`;
+    button.append(expression, result);
+    button.addEventListener('click', () => { $('#expression').value = item.expression; $('#expression').focus(); calculateCurrent(); window.scrollTo({ top:0, behavior:'smooth' }); });
+    list.append(button);
+  }
+}
+function setSteps(target, steps) {
+  target.replaceChildren();
+  for (const step of steps || []) { const li=document.createElement('li'); li.textContent=step; target.append(li); }
+}
+function setTag(target, text, kind='') {
+  target.textContent = text; target.className = `result-tag${kind ? ` ${kind}` : ''}`;
+}
+function renderEquationResult(result) {
+  const answer = $('#equation-answer'); answer.replaceChildren();
+  if (result.kind === 'all') {
+    const title=document.createElement('strong'); title.className='placeholder-mark'; title.textContent=result.approximate?'x ∈ ОДЗ':'x ∈ ℝ';
+    const p=document.createElement('p'); p.textContent='Подходят все значения, при которых обе части уравнения определены (ОДЗ).'; answer.append(title,p); setTag($('#equation-kind'),'БЕСКОНЕЧНО МНОГО','good');
+  } else if (result.kind === 'none') {
+    const title=document.createElement('strong'); title.className='placeholder-mark'; title.textContent='∅';
+    const p=document.createElement('p');
+    const boundedSearch = result.approximate && result.degree === undefined;
+    p.textContent = boundedSearch ? 'На диапазоне поиска [−100; 100] корни не обнаружены. Это не доказывает, что решений нет за его пределами.' : 'Действительных корней не найдено.';
+    answer.append(title,p); setTag($('#equation-kind'),boundedSearch?'НЕ НАЙДЕНО':'НЕТ КОРНЕЙ','warn');
+  } else {
+    const wrap=document.createElement('div'); wrap.className='root-values';
+    result.roots.forEach((root,index)=>{
+      const chip=document.createElement('div'); chip.className='root-chip';
+      const small=document.createElement('small'); small.textContent=result.roots.length===1?'Корень':'Корень '+(index+1);
+      const strong=document.createElement('strong'); strong.textContent=`${result.approximate?'≈ ':''}${formatNumber(root,11)}`;
+      chip.append(small,strong); wrap.append(chip);
+    });
+    answer.append(wrap);
+    const p=document.createElement('p'); p.textContent=result.approximate?'Приближённые значения. Проверьте подстановкой в исходное уравнение.':'Действительные корни уравнения.'; answer.append(p);
+    setTag($('#equation-kind'),result.approximate?'ПРИБЛИЖЁННО':'РЕШЕНО',result.approximate?'warn':'good');
+  }
+  setSteps($('#equation-steps'),result.steps);
+}
+function solveEquationCurrent() {
+  $('#equation-error').textContent='';
+  try {
+    const result=solveEquation($('#equation-input').value,{angleMode:state.angleMode});
+    renderEquationResult(result);
+  } catch(err) {
+    $('#equation-error').textContent=err instanceof Error?err.message:'Не удалось решить уравнение';
+    setTag($('#equation-kind'),'ОШИБКА','warn');
+  }
+}
+function renderSystemResult(result) {
+  const answer=$('#system-answer'); answer.replaceChildren();
+  if(result.kind==='none'||result.kind==='infinite') {
+    const strong=document.createElement('strong'); strong.className='placeholder-mark'; strong.textContent=result.kind==='none'?'∅':'∞';
+    const p=document.createElement('p'); p.textContent=result.kind==='none'?'Система несовместна: решений нет.':'Система зависимая: бесконечно много решений.';
+    answer.append(strong,p); setTag($('#system-kind'),result.kind==='none'?'НЕТ РЕШЕНИЙ':'БЕСКОНЕЧНО','warn');
+  } else {
+    const wrap=document.createElement('div'); wrap.className='root-values';
+    for(const [name,value] of [['x',result.x],['y',result.y]]) {
+      const chip=document.createElement('div');chip.className='root-chip';
+      const small=document.createElement('small');small.textContent=name;
+      const strong=document.createElement('strong');strong.textContent=formatNumber(value,11);
+      chip.append(small,strong);wrap.append(chip);
+    }
+    answer.append(wrap);const p=document.createElement('p');p.textContent='Единственное решение системы.';answer.append(p);setTag($('#system-kind'),'РЕШЕНО','good');
+  }
+  setSteps($('#system-steps'),result.steps);
+}
+function solveSystemCurrent() {
+  $('#system-error').textContent='';
+  try { renderSystemResult(solveLinearSystem($('#system-equation-1').value,$('#system-equation-2').value)); }
+  catch(err) { $('#system-error').textContent=err instanceof Error?err.message:'Не удалось решить систему';setTag($('#system-kind'),'ОШИБКА','warn'); }
+}
+
+// Main navigation
+$$('.nav-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
+// Angle selection
+$$('[data-angle]').forEach(button=>button.addEventListener('click',()=>{
+  state.angleMode=button.dataset.angle;
+  $$('[data-angle]').forEach(b=>{const active=b===button;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+  showToast(state.angleMode==='rad'?'Углы: радианы':'Углы: градусы');
+  if($('#expression').value.trim()) calculateCurrent();
+}));
+// Function chips
+$$('[data-insert]').forEach(button=>button.addEventListener('click',()=>insertAtCursor(button.dataset.insert)));
+// Keypad
+$$('[data-key]').forEach(button=>button.addEventListener('click',()=>{
+  const key=button.dataset.key;
+  if(key==='AC') { $('#expression').value=''; $('#calc-result').textContent='—'; $('#calc-error').textContent='';state.result=null;$('#expression').focus();return; }
+  if(key==='=') { calculateCurrent(); return; }
+  insertAtCursor(key);
+}));
+$('#backspace').addEventListener('click',()=>{
+  const input=$('#expression');const start=input.selectionStart??input.value.length;const end=input.selectionEnd??input.value.length;
+  if(start!==end) input.setRangeText('',start,end,'end'); else if(start>0) input.setRangeText('',start-1,start,'end');
+  input.focus();
+});
+$('#clear-expression').addEventListener('click',()=>{ $('#expression').value='';$('#calc-result').textContent='—';$('#calc-error').textContent='';state.result=null;$('#expression').focus(); });
+$('#expression').addEventListener('input',()=>{ state.result=null; $('#calc-result').textContent='—'; $('#calc-error').textContent=''; });
+$('#expression').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();calculateCurrent();}});
+$('#copy-result').addEventListener('click',async()=>{
+  if(state.result===null){showToast('Сначала выполните вычисление');return;}
+  try { await navigator.clipboard.writeText(state.result);showToast('Результат скопирован'); }
+  catch { const t=document.createElement('textarea');t.value=state.result;document.body.append(t);t.select();try{document.execCommand('copy');showToast('Результат скопирован');}catch{showToast('Не удалось скопировать');}t.remove(); }
+});
+$('#clear-history').addEventListener('click',()=>{state.history=[];saveHistory();renderHistory();showToast('История очищена');});
+// Equation solver and examples
+$('#solve-equation').addEventListener('click',solveEquationCurrent);
+$('#equation-input').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();solveEquationCurrent();}});
+$$('[data-equation]').forEach(button=>button.addEventListener('click',()=>{$('#equation-input').value=button.dataset.equation;solveEquationCurrent();}));
+$('#solve-system').addEventListener('click',solveSystemCurrent);
+$('#system-equation-1').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();solveSystemCurrent();}});
+$('#system-equation-2').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();solveSystemCurrent();}});
+$$('[data-system-a]').forEach(button=>button.addEventListener('click',()=>{$('#system-equation-1').value=button.dataset.systemA;$('#system-equation-2').value=button.dataset.systemB;solveSystemCurrent();}));
+// About modal
+const modal=$('#about-modal');
+$('#about-btn').addEventListener('click',()=>{modal.hidden=false;$('#close-about').focus();});
+$('#close-about').addEventListener('click',()=>{modal.hidden=true;});
+modal.addEventListener('click',event=>{if(event.target===modal)modal.hidden=true;});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')modal.hidden=true;});
+// Install the offline worker. It is intentionally same-origin and dependency-free.
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) {
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));
+}
+
+renderHistory();
+try { calculateCurrent(); } catch {}
+const initialView=location.hash.replace('#','');
+if(['equations','systems','reference'].includes(initialView))setView(initialView);
