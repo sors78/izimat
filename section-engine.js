@@ -8,9 +8,12 @@ const unique = (points, tolerance) => points.filter((point, index) =>
 );
 const polygonArea = points => {
   if (points.length < 3) return 0;
+  // Translate the polygon to a local origin before summing triangle areas.
+  // This avoids cancellation when a small section is far from world origin.
+  const origin = points[0];
   let sum = { x: 0, y: 0, z: 0 };
-  for (let i = 0; i < points.length; i++) {
-    sum = add3(sum, cross3(points[i], points[(i + 1) % points.length]));
+  for (let i = 1; i < points.length - 1; i++) {
+    sum = add3(sum, cross3(sub3(points[i], origin), sub3(points[i + 1], origin)));
   }
   return norm3(sum) / 2;
 };
@@ -58,8 +61,20 @@ export function intersectPolyhedron(polyhedron, plane, tolerance = 1e-8) {
     throw new TypeError('Polyhedron vertices must contain finite coordinates');
   }
   const normalized = normalizedPlane(plane);
-  const coordinateScale = Math.max(1, ...polyhedron.vertices.map(point => norm3(point)), Math.abs(normalized.D));
-  const epsilon = tolerance * coordinateScale;
+  const bounds = polyhedron.vertices.reduce((box, point) => ({
+    min: { x: Math.min(box.min.x, point.x), y: Math.min(box.min.y, point.y), z: Math.min(box.min.z, point.z) },
+    max: { x: Math.max(box.max.x, point.x), y: Math.max(box.max.y, point.y), z: Math.max(box.max.z, point.z) }
+  }), {
+    min: { x: Infinity, y: Infinity, z: Infinity },
+    max: { x: -Infinity, y: -Infinity, z: -Infinity }
+  });
+  const extent = norm3(sub3(bounds.max, bounds.min));
+  const coordinateMagnitude = Math.max(0, ...polyhedron.vertices.map(point =>
+    Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z))
+  ));
+  // Relative tolerance follows the body's size, not its distance from the origin.
+  // The second term accounts only for floating-point resolution at large coordinates.
+  const epsilon = Math.max(tolerance * extent, Number.EPSILON * coordinateMagnitude * 8);
   const distances = polyhedron.vertices.map(point => signedDistanceToPlane(point, normalized));
   const points = [];
 
@@ -123,6 +138,8 @@ export function intersectPolyhedron(polyhedron, plane, tolerance = 1e-8) {
 export function intersectSphere(sphere,plane,tolerance=1e-9) {
   const center=sphere.center||{x:0,y:0,z:0},radius=sphere.parameters?.r??sphere.radius;
   if(!(radius>0))throw new RangeError('Sphere radius must be positive');
+  if(!Number.isFinite(tolerance)||tolerance<=0)throw new RangeError('Tolerance must be positive and finite');
+  plane=normalizedPlane(plane);
   const distance=signedDistanceToPlane(center,plane);
   if(Math.abs(distance)>radius+tolerance)return {kind:'empty',vertices:[],area:0,perimeter:0};
   const r=Math.sqrt(Math.max(0,radius*radius-distance*distance));
@@ -157,6 +174,9 @@ function curveResult(points,plane,reason='') {
   return {kind:'curve',vertices:ordered,area:polygonArea(ordered),perimeter:perimeter(ordered),exact:false,approximation:'sampled-boundary'};
 }
 export function intersectCylinder(cylinder,plane,tolerance=1e-8,samples=360) {
+  if(!Number.isFinite(tolerance)||tolerance<=0)throw new RangeError('Tolerance must be positive and finite');
+  if(!Number.isInteger(samples)||samples<12)throw new RangeError('Samples must be an integer of at least 12');
+  plane=normalizedPlane(plane);
   const r=cylinder.parameters?.r??cylinder.radius,h=cylinder.parameters?.h??cylinder.height;
   if(!(r>0))throw new RangeError('Cylinder radius must be positive');
   const shift=cylinder.parameters?.shift||{x:0,y:0,z:h},length=norm3(shift);
@@ -186,6 +206,9 @@ export function intersectCylinder(cylinder,plane,tolerance=1e-8,samples=360) {
   return curveResult(points,plane,'Сечение аппроксимировано по боковой поверхности и хордам оснований');
 }
 export function intersectCone(cone,plane,tolerance=1e-8,samples=360) {
+  if(!Number.isFinite(tolerance)||tolerance<=0)throw new RangeError('Tolerance must be positive and finite');
+  if(!Number.isInteger(samples)||samples<12)throw new RangeError('Samples must be an integer of at least 12');
+  plane=normalizedPlane(plane);
   const r=cone.parameters?.r??cone.radius,h=cone.parameters?.h??cone.height,top=cone.parameters?.topRadius??0;
   if(!(r>0)||!(h>0)||top<0||top>=r)throw new RangeError('Invalid cone dimensions');
   const n=plane.normal,nxy=Math.hypot(n.x,n.y),slope=(top-r)/h;

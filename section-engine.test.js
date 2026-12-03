@@ -108,3 +108,34 @@ test('cone circular cross-section follows linearly varying radius', () => {
   near(cut.radius, 1.5);
   near(cut.area, Math.PI * 2.25, 2e-4);
 });
+
+
+test('polyhedron section tolerance and area are stable after large world translation',()=>{
+  const cube=createSolid('cube',{a:3});
+  const offset={x:1e9,y:-1e9,z:1e9};
+  const translated={...cube,vertices:cube.vertices.map(point=>({x:point.x+offset.x,y:point.y+offset.y,z:point.z+offset.z}))};
+  const section=intersectPolyhedron(translated,createPlaneByEquation(0,0,1,-(offset.z+0.4)));
+  assert.equal(section.kind,'polygon');
+  assert.equal(section.relation,'proper-section');
+  assert.equal(section.vertices.length,4);
+  near(section.area,9,1e-5);
+  near(section.perimeter,12,1e-5);
+  assertUnique(section.vertices);
+});
+
+test('sphere section normalizes arbitrary plane coefficient scale',()=>{
+  const sphere=createSolid('sphere',{r:5});
+  const section=intersectSphere(sphere,{normal:{x:0,y:0,z:2},D:-6});
+  assert.equal(section.kind,'circle');
+  near(section.radius,4);
+  near(section.area,16*Math.PI);
+});
+
+test('curved section sampling options reject invalid counts and tolerances',()=>{
+  const cylinder=createSolid('cylinder',{r:2,h:5});
+  const cone=createSolid('cone',{r:2,h:5});
+  const plane=createPlaneByEquation(1,1,1,0);
+  assert.throws(()=>intersectCylinder(cylinder,plane,0),/Tolerance/);
+  assert.throws(()=>intersectCylinder(cylinder,plane,1e-8,3),/Samples/);
+  assert.throws(()=>intersectCone(cone,plane,1e-8,NaN),/Samples/);
+});
