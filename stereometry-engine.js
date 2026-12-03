@@ -53,8 +53,9 @@ export function createCustomPrism(base,translation) {
   const bottom=base.map(p=>({...p})),top=base.map(p=>add3(p,shift)),n=base.length,vertices=[...bottom,...top];
   const faces=[Array.from({length:n},(_,i)=>n-1-i),Array.from({length:n},(_,i)=>n+i)];
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,(i+1)%n+n,i+n]);
-  const model=polyhedron('custom-prism',vertices,faces,{translation:shift});
   const baseNormal=normalize3(cross3(sub3(base[1],base[0]),sub3(base[2],base[0])));
+  for(const p of base)if(Math.abs(dot3(sub3(p,base[0]),baseNormal))>1e-8)throw new RangeError('Prism base vertices must be coplanar');
+  const model=polyhedron('custom-prism',vertices,faces,{translation:shift});
   const height=Math.abs(dot3(shift,baseNormal)),baseArea=polygonArea3(vertices,faces[0]);
   const lateral=faces.slice(2).reduce((s,f)=>s+polygonArea3(vertices,f),0);
   model.properties={...model.properties,baseArea,height,lateral,volume:baseArea*height};
@@ -62,6 +63,8 @@ export function createCustomPrism(base,translation) {
 }
 export function createCustomPyramid(base,apex) {
   if(!Array.isArray(base)||base.length<3)throw new RangeError('A pyramid base needs at least three points');
+  const baseNormal=normalize3(cross3(sub3(base[1],base[0]),sub3(base[2],base[0])));
+  for(const p of base)if(Math.abs(dot3(sub3(p,base[0]),baseNormal))>1e-8)throw new RangeError('Pyramid base vertices must be coplanar');
   const vertices=[...base.map(p=>({...p})),{...apex}],n=base.length,faces=[Array.from({length:n},(_,i)=>n-1-i)];
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,n]);
   const model=polyhedron('custom-pyramid',vertices,faces);
@@ -72,12 +75,14 @@ export function createCustomPyramid(base,apex) {
 function regularPrism(n,a,h) {
   positive(h,'Height');const base=regularPolygon(n,a,-h/2),top=base.map(p=>({...p,z:p.z+h})),vertices=[...base,...top],faces=[Array.from({length:n},(_,i)=>n-1-i),Array.from({length:n},(_,i)=>n+i)];
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,(i+1)%n+n,i+n]);
-  return polyhedron('regular-prism',vertices,faces,{n,a,h});
+  const model=polyhedron('regular-prism',vertices,faces,{n,a,h}),baseArea=n*a*a/(4*Math.tan(Math.PI/n)),lateral=n*a*h;
+  model.properties={...model.properties,baseArea,height:h,lateral,surface:2*baseArea+lateral};return model;
 }
 function regularPyramid(n,a,h) {
   positive(h,'Height');const base=regularPolygon(n,a,-h/3),apex={x:0,y:0,z:2*h/3},vertices=[...base,apex],faces=[Array.from({length:n},(_,i)=>n-1-i)];
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,n]);
-  return polyhedron('regular-pyramid',vertices,faces,{n,a,h});
+  const model=polyhedron('regular-pyramid',vertices,faces,{n,a,h}),baseArea=n*a*a/(4*Math.tan(Math.PI/n)),baseApothem=a/(2*Math.tan(Math.PI/n)),apothem=Math.hypot(h,baseApothem),lateral=n*a*apothem/2;
+  model.properties={...model.properties,baseArea,height:h,apothem,lateral,surface:baseArea+lateral};return model;
 }
 function frustumPyramid(n,a,b,h) {
   positive(h,'Height');positive(a,'Base side');positive(b,'Top side');if(b>=a)throw new RangeError('Top side must be smaller than base side');
@@ -94,8 +99,8 @@ function regularPolyhedron(type,a) {
   if(type==='octahedron')v=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(p=>({x:p[0]*a/Math.sqrt(2),y:p[1]*a/Math.sqrt(2),z:p[2]*a/Math.sqrt(2)}));
   if(type==='icosahedron')v=[[0,1,phi],[0,-1,phi],[0,1,-phi],[0,-1,-phi],[1,phi,0],[-1,phi,0],[1,-phi,0],[-1,-phi,0],[phi,0,1],[phi,0,-1],[-phi,0,1],[-phi,0,-1]].map(p=>({x:p[0]*a/2,y:p[1]*a/2,z:p[2]*a/2}));
   if(type==='dodecahedron')v=[[1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1],[0,1/phi,phi],[0,1/phi,-phi],[0,-1/phi,phi],[0,-1/phi,-phi],[1/phi,phi,0],[1/phi,-phi,0],[-1/phi,phi,0],[-1/phi,-phi,0],[phi,0,1/phi],[phi,0,-1/phi],[-phi,0,1/phi],[-phi,0,-1/phi]].map(p=>({x:p[0]*a*phi/2,y:p[1]*a*phi/2,z:p[2]*a*phi/2}));
-  const faces=convexHullFaces(v);
-  return polyhedron(type,v,faces,{a});
+  const faces=convexHullFaces(v),model=polyhedron(type,v,faces,{a});
+  model.properties={...model.properties,circumradius:norm3(v[0]),inradius:3*model.properties.volume/model.properties.surface};return model;
 }
 export function createSolid(type,params={}) {
   const p=params;
@@ -112,15 +117,15 @@ export function createSolid(type,params={}) {
   if(['tetrahedron','octahedron','icosahedron','dodecahedron'].includes(type))return regularPolyhedron(type,p.a??1);
   if(['cylinder','oblique-cylinder','cone','truncated-cone','sphere'].includes(type)) {
     const r=positive(p.r??1,'Radius'),h=p.h==null?2:positive(p.h,'Height');
-    if(type==='sphere')return {type,kind:'sphere',parameters:{r},vertices:[],edges:[],faces:[],properties:{volume:4*Math.PI*r**3/3,surface:4*Math.PI*r*r,radius:r}};
+    if(type==='sphere')return {type,kind:'sphere',parameters:{r},vertices:[],edges:[],faces:[],properties:{volume:4*Math.PI*r**3/3,surface:4*Math.PI*r*r,radius:r,circumradius:r,inradius:r}};
     if(type==='cylinder'||type==='oblique-cylinder') {
       const shift=p.shift||{x:0,y:0,z:h};const slant=norm3(shift);if(Math.abs(shift.z)<=1e-10)throw new RangeError('Cylinder translation must separate its parallel bases');const volume=Math.PI*r*r*Math.abs(shift.z);let lateral=0;const samples=2048;for(let i=0;i<samples;i++){const t=2*Math.PI*(i+.5)/samples,projection=-shift.x*Math.sin(t)+shift.y*Math.cos(t);lateral+=r*Math.sqrt(Math.max(0,slant*slant-projection*projection))*2*Math.PI/samples;}
-      return {type,kind:'cylinder',parameters:{r,h,shift},vertices:[],edges:[],faces:[],properties:{volume,surface:2*Math.PI*r*r+lateral,lateral,radius:r,height:Math.abs(shift.z),axisLength:slant}};
+      return {type,kind:'cylinder',parameters:{r,h,shift},vertices:[],edges:[],faces:[],properties:{volume,surface:2*Math.PI*r*r+lateral,lateral,radius:r,height:Math.abs(shift.z),axisLength:slant,baseArea:Math.PI*r*r}};
     }
     const top=type==='truncated-cone'?(p.topRadius??r/2):0;
     if(top<0||top>=r)throw new RangeError('Top radius must be non-negative and smaller than base radius');
     const slant=Math.hypot(h,r-top),volume=Math.PI*h*(r*r+r*top+top*top)/3,lateral=Math.PI*(r+top)*slant;
-    return {type,kind:'cone',parameters:{r,topRadius:top,h},vertices:[],edges:[],faces:[],properties:{volume,surface:lateral+Math.PI*(r*r+top*top),lateral,slantHeight:slant,radius:r,height:h,topRadius:top}};
+    return {type,kind:'cone',parameters:{r,topRadius:top,h},vertices:[],edges:[],faces:[],properties:{volume,surface:lateral+Math.PI*(r*r+top*top),lateral,slantHeight:slant,radius:r,height:h,topRadius:top,baseArea:Math.PI*r*r,topArea:Math.PI*top*top}};
   }
   throw new RangeError('Unsupported solid type: '+type);
 }
