@@ -21,7 +21,7 @@ test('PWA manifest is valid JSON and references existing app icons', () => {
 test('service worker caches all runtime modules and has a versioned cache key', () => {
   const sw = read('service-worker.js');
   for (const file of ['./index.html','./styles.css','./app.js','./math-engine.js','./geometry-engine.js','./manifest.webmanifest']) assert.ok(sw.includes(`'${file}'`), `cached ${file}`);
-  assert.match(sw, /izimat-shell-v2\.0\.1/);
+  assert.match(sw, /izimat-shell-v2\.0\.2/);
 });
 
 test('navigation tabs map to existing views, including calculus and geometry', () => {
@@ -63,12 +63,12 @@ test('calculus example buttons set their stated integration limits', () => {
   assert.match(read('app.js'), /button\.dataset\.integralTo/);
 });
 
-test('version metadata is consistent at 2.0.1', () => {
+test('version metadata is consistent at 2.0.2', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('index.html');
-  assert.equal(pkg.version, '2.0.1');
-  assert.match(html, /IZIMAT\s*<b>v2\.0\.1<\/b>/);
-  assert.match(html, /ВЕРСИЯ 2\.0\.1/);
+  assert.equal(pkg.version, '2.0.2');
+  assert.match(html, /IZIMAT\s*<b>v2\.0\.2<\/b>/);
+  assert.match(html, /ВЕРСИЯ 2\.0\.2/);
 });
 
 test('mobile and tablet responsive breakpoints exist', () => {
@@ -76,4 +76,27 @@ test('mobile and tablet responsive breakpoints exist', () => {
   assert.match(css, /@media\s*\(max-width:\s*650px\)/);
   assert.match(css, /@media\s*\(max-width:\s*850px\)/);
   assert.match(css, /@media\s*\(min-width:\s*651px\)/);
+});
+
+
+test('all multi-example bindings use querySelectorAll and cannot abort app bootstrap', () => {
+  const app = read('app.js');
+  assert.ok(app.includes("$$('[data-derivative-example]').forEach"));
+  assert.ok(app.includes("$$('[data-integral-example]').forEach"));
+  assert.ok(app.includes("$('#about-btn').addEventListener"));
+  assert.ok(app.includes("$$('[data-geo-mode]').forEach"));
+});
+
+test('geometry contains all four matching mode tabs and panels', () => {
+  const html = read('index.html');
+  for (const mode of ['shapes','functions','points','solver']) {
+    assert.ok(html.includes('data-geo-mode="' + mode + '"'));
+    assert.ok(html.includes('data-geo-panel="' + mode + '"'));
+  }
+});
+
+test('release metadata and offline cache are 2.0.2', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '2.0.2');
+  assert.ok(read('index.html').includes('ВЕРСИЯ 2.0.2'));
+  assert.ok(read('service-worker.js').includes('izimat-shell-v2.0.2'));
 });
