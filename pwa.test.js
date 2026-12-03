@@ -77,3 +77,27 @@ test('mobile and tablet responsive breakpoints exist', () => {
   assert.match(css, /@media\s*\(max-width:\s*850px\)/);
   assert.match(css, /@media\s*\(min-width:\s*651px\)/);
 });
+
+
+test('all multi-example bindings use querySelectorAll and cannot abort app bootstrap', () => {
+  const app = read('app.js');
+  assert.match(app, /\\$\\$\\('\\[data-derivative-example\\]'\\)\\.forEach/);
+  assert.match(app, /\\$\\$\\('\\[data-integral-example\\]'\\)\\.forEach/);
+  assert.doesNotMatch(app, /(^|[^$])\\$\\('\\[data-(?:derivative|integral)-example\\]'\\)\\.forEach/);
+  assert.match(app, /\\$\\('#about-btn'\\)\\.addEventListener/);
+  assert.match(app, /\\$\\$\\('\\[data-geo-mode\\]'\\)\\.forEach/);
+});
+
+test('geometry contains all four matching mode tabs and panels', () => {
+  const html = read('index.html');
+  for (const mode of ['shapes','functions','points','solver']) {
+    assert.match(html, new RegExp('data-geo-mode="' + mode + '"'));
+    assert.match(html, new RegExp('data-geo-panel="' + mode + '"'));
+  }
+});
+
+test('release metadata and offline cache are 2.0.2', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '2.0.2');
+  assert.match(read('index.html'), /ВЕРСИЯ 2\\.0\\.2/);
+  assert.match(read('service-worker.js'), /izimat-shell-v2\\.0\\.2/);
+});
