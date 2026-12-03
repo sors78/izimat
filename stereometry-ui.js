@@ -11,8 +11,8 @@ import { saveProject, listProjects, loadProject, duplicateProject, deleteProject
 import { solveSolidTask } from './geometry-solver.js';
 import { ConstructionWorkspace } from './construction-workspace.js';
 
-const defaults={a:2,b:1.5,c:1.25,h:3,r:1.5,topRadius:.7,n:5,shiftX:.5,shiftY:.35,shiftZ:3};
-const labels={a:'Ребро / сторона a',b:'Верхняя сторона b',c:'Высота c',h:'Высота h',r:'Радиус r',topRadius:'Верхний радиус',n:'Число сторон n',shiftX:'Смещение X',shiftY:'Смещение Y',shiftZ:'Смещение Z'};
+const defaults={a:2,b:1.5,c:1.25,h:3,r:1.5,topRadius:.7,n:5,shiftX:.5,shiftY:.35,shiftZ:3,base:'[{"x":-1,"y":-1,"z":0},{"x":1,"y":-1,"z":0},{"x":1,"y":1,"z":0},{"x":-1,"y":1,"z":0}]',translation:'{"x":0,"y":0,"z":3}',apex:'{"x":0,"y":0,"z":3}'};
+const labels={a:'Ребро / сторона a',b:'Верхняя сторона b',c:'Высота c',h:'Высота h',r:'Радиус r',topRadius:'Верхний радиус',n:'Число сторон n',shiftX:'Смещение X',shiftY:'Смещение Y',shiftZ:'Смещение Z',base:'Вершины основания (JSON)',translation:'Вектор сдвига (JSON)',apex:'Координаты вершины (JSON)'};
 const metricLabels={volume:'Объём',surface:'Полная площадь',lateral:'Боковая площадь',baseArea:'Площадь основания',height:'Высота',radius:'Радиус',slantHeight:'Образующая'};
 const number=id=>Number(document.getElementById(id).value);
 const format=n=>Number.isFinite(n)?Number(n.toFixed(6)).toString():'—';
@@ -46,14 +46,14 @@ export function mountStereometry(host) {
     for(const [key,value] of Object.entries(model.properties||{}))if(typeof value==='number')addMetric(metricLabels[key]||key,format(value));
     $('#stereo-topology').textContent=model.kind==='polyhedron'?'Вершины: '+model.vertices.length+' · Рёбра: '+model.edges.length+' · Грани: '+model.faces.length:'Поверхность вращения · Параметрическая модель';
   }
-  function getParams(){const p={};for(const input of $('#stereo-params').querySelectorAll('input'))p[input.id.replace('param-','')]=Number(input.value);return p;}
+  function getParams(){const p={};for(const input of $('#stereo-params').querySelectorAll('input')){const key=input.id.replace('param-','');p[key]=input.dataset.json==='true'?JSON.parse(input.value):Number(input.value);}return p;}
   function buildModel(){
     try{model=createSolid($('#stereo-solid').value,getParams());renderer?.setSolid(model);renderProperties();$('#stereo-selection').textContent='Модель построена. Нажмите на грань или поверните сцену.';if(currentPlane)renderSection();status('Модель и численные свойства синхронизированы.');}
     catch(error){status(error.message);$('#stereo-metrics').replaceChildren();addMetric('Ошибка',error.message);}
   }
   function renderParams(){
     const item=SOLID_CATALOG.find(x=>x.id===$('#stereo-solid').value),container=$('#stereo-params');container.replaceChildren();
-    for(const field of item.fields){const label=el('label','stereo-field',labels[field]||field),input=el('input');input.type='number';input.step=field==='n'?'1':'any';input.min=field==='n'?'3':'0.000001';input.id='param-'+field;input.value=defaults[field]??1;label.append(input);container.append(label);}
+    for(const field of item.fields){const label=el('label','stereo-field',labels[field]||field),input=el('input');if(['base','translation','apex'].includes(field)){input.type='text';input.dataset.json='true';input.value=defaults[field];input.autocomplete='off';}else{input.type='number';input.step=field==='n'?'1':'any';input.min=field==='n'?'3':'0.000001';input.value=defaults[field]??1;}input.id='param-'+field;label.append(input);container.append(label);}
     buildModel();
   }
   function readPlane(prefix){return createPlaneByEquation(number(prefix+'-A'),number(prefix+'-B'),number(prefix+'-C'),number(prefix+'-D'));}
