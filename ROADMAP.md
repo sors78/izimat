@@ -26,3 +26,11 @@
 - Fn-панель появляется над клавиатурой и ограничена высотой экрана.
 - Нижняя навигация закреплена с учётом safe-area iOS.
 - Отдельная компоновка для горизонтального телефона.
+
+
+## v1.5.0 — iPad landscape workspace
+- Display spans the full width of the upper workspace.
+- Scientific keypad spans the full width below the display, replacing the former history-side column.
+- History moves beneath the keypad and uses a compact horizontal list.
+- Fn panel overlays the keypad area rather than displacing the main layout.
+- Service worker cache version bumped to v1.5.0.
