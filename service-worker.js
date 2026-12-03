@@ -1,43 +1,31 @@
-const CACHE_NAME = 'izimat-shell-v2.0.3';
-const APP_SHELL = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './styles.css',
-  './app.js',
-  './math-engine.js',
-  './geometry-engine.js',
-  './favicon.svg',
-  './icon-16.png',
-  './icon-32.png',
-  './icon-152.png',
-  './icon-167.png',
-  './apple-touch-icon.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png'
-];
-
+/* IZIMAT — one-time migration from the legacy 2.0.3 service worker.
+ * This file intentionally replaces the old cache-first worker. The browser
+ * updates this script independently of the worker's fetch handler.
+ */
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(self.skipWaiting());
 });
+
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
-});
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(caches.match(request).then(cached => {
-    if (cached) return cached;
-    return fetch(request).then(response => {
-      if (response && response.ok) {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
-      }
-      return response;
-    }).catch(() => {
-      if (request.mode === 'navigate') return caches.match('./index.html');
-      throw new Error('Ресурс недоступен офлайн');
+  event.waitUntil((async () => {
+    // Remove the legacy offline shell so it cannot serve v2.0.3 again.
+    await Promise.all(
+      (await caches.keys())
+        .filter(key => key === 'izimat-shell-v2.0.3')
+        .map(key => caches.delete(key))
+    );
+
+    // Retire this migration worker. The new app bootstrap will register
+    // the Workbox worker (sw.js) after the page is fetched from the network.
+    await self.registration.unregister();
+
+    const clients = await self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true
     });
-  }));
+    await self.clients.claim();
+
+    // Reload open app tabs without the legacy fetch handler/cache.
+    await Promise.all(clients.map(client => client.navigate(client.url)));
+  })());
 });
