@@ -63,10 +63,10 @@ test('calculus example buttons set their stated integration limits', () => {
   assert.match(read('app.js'), /button\.dataset\.integralTo/);
 });
 
-test('version metadata is consistent at 2.0.1', () => {
+test('version metadata is consistent at 2.0.2', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('index.html');
-  assert.equal(pkg.version, '2.0.1');
+  assert.equal(pkg.version, '2.0.2');
   assert.match(html, /IZIMAT\s*<b>v2\.0\.1<\/b>/);
   assert.match(html, /ВЕРСИЯ 2\.0\.1/);
 });
