@@ -9,7 +9,7 @@ import { createPlaneByEquation, comparePlanes } from './plane-engine.js';
 import { threePlaneIntersection } from './spatial-engine.js';
 import { intersectPolyhedron, intersectCurvedSolid, triangulateSection } from './section-engine.js';
 import { dot3, cross3, norm3, angleBetween3 } from './spatial-engine.js';
-import { saveProject, listProjects, loadProject, duplicateProject, deleteProject, addProjectHistory, getProjectHistory, saveSetting, getSetting, exportProject, importProject } from './project-storage.js';
+import { saveProject, listProjects, loadProject, duplicateProject, deleteProject, renameProject, addProjectHistory, getProjectHistory, saveSetting, getSetting, exportProject, importProject, projectStorageError } from './project-storage.js';
 import { solveSolidTask, solveGeometryProblem } from './geometry-solver.js';
 import { ConstructionWorkspace } from './construction-workspace.js';
 
@@ -102,19 +102,61 @@ export function mountStereometry(host) {
   }
   async function renderProjects(){
     const projects=await listProjects(),recent=$('#stereo-recent-projects');recent.replaceChildren();
-    projects.slice(0,6).forEach(p=>{const row=el('div','stereo-project-row'),open=el('button','stereo-project-link',p.name),copy=el('button','stereo-btn','Копия'),remove=el('button','stereo-btn','×');open.type=copy.type=remove.type='button';open.addEventListener('click',()=>openProject(p.id));copy.addEventListener('click',async()=>{await duplicateProject(p.id);await renderProjects();status('Проект продублирован.');});remove.addEventListener('click',async()=>{if(confirm('Удалить проект «'+p.name+'»?')){await deleteProject(p.id);if(currentProjectId===p.id)currentProjectId=null;await renderProjects();status('Проект удалён.');}});row.append(open,copy,remove);recent.append(row);});
+    projects.forEach(p=>{
+      const row=el('div','stereo-project-row'),open=el('button','stereo-project-link',p.name),
+        rename=el('button','stereo-btn','Переим.'),copy=el('button','stereo-btn','Копия'),remove=el('button','stereo-btn','×');
+      open.type=rename.type=copy.type=remove.type='button';
+      open.addEventListener('click',()=>openProject(p.id).catch(error=>status(projectStorageError(error))));
+      rename.addEventListener('click',async()=>{
+        const next=prompt('Новое название проекта',p.name);
+        if(next===null)return;
+        try{await renameProject(p.id,next);await renderProjects();status('Название проекта обновлено.');}
+        catch(error){status(projectStorageError(error));}
+      });
+      copy.addEventListener('click',async()=>{try{await duplicateProject(p.id);await renderProjects();status('Проект продублирован.');}catch(error){status(projectStorageError(error));}});
+      remove.addEventListener('click',async()=>{
+        if(confirm('Удалить проект «'+p.name+'»?')){
+          try{await deleteProject(p.id);if(currentProjectId===p.id)currentProjectId=null;await renderProjects();status('Проект удалён.');}
+          catch(error){status(projectStorageError(error));}
+        }
+      });
+      row.append(open,rename,copy,remove);recent.append(row);
+    });
     if(!projects.length)recent.textContent='Пока нет.';
-    const history=$('#stereo-history');history.replaceChildren();if(currentProjectId){const entries=await getProjectHistory(currentProjectId);entries.slice(-5).reverse().forEach(item=>history.append(el('p','',item.kind+' · '+new Date(item.createdAt).toLocaleString('ru-RU'))));}else history.textContent='Сохраните проект, чтобы записать историю.';
+    const history=$('#stereo-history');history.replaceChildren();
+    if(currentProjectId){const entries=await getProjectHistory(currentProjectId);entries.slice(-5).reverse().forEach(item=>history.append(el('p','',item.kind+' · '+new Date(item.createdAt).toLocaleString('ru-RU'))));}
+    else history.textContent='Сохраните проект, чтобы записать историю.';
+  }
+  function collectProject(name){
+    if(!model)buildModel();
+    return {id:currentProjectId||undefined,name,type:'stereometry',
+      solid:{type:model.type,parameters:model.parameters},
+      plane:currentPlane?{A:number('section-A'),B:number('section-B'),C:number('section-C'),D:number('section-D')}:null,
+      workspace:workspace.serialize(),camera:renderer?.getState().camera||null,
+      display:{renderMode:renderer?.renderMode||'solid'}};
   }
   async function saveCurrent(){
-    if(!model)buildModel();const name=prompt('Название проекта','Моя стереометрия')||'Моя стереометрия';
-    currentProjectId=await saveProject({id:currentProjectId||undefined,name,type:'stereometry',solid:{type:model.type,parameters:model.parameters},plane:currentPlane?{A:number('section-A'),B:number('section-B'),C:number('section-C'),D:number('section-D')}:null,workspace:workspace.serialize(),camera:renderer?.getState().camera||null,display:{renderMode:renderer?.renderMode||'solid'}});
-    await addProjectHistory(currentProjectId,'Сохранение', {solid:model.type,workspace:workspace.serialize()});status('Проект сохранён в локальной базе данных.');await renderProjects();
+    const existing=currentProjectId?await loadProject(currentProjectId):null;
+    const name=existing?.name||prompt('Название проекта','Моя стереометрия');
+    if(name===null)return;
+    currentProjectId=await saveProject(collectProject(name||'Моя стереометрия'));
+    await addProjectHistory(currentProjectId,'Сохранение',{solid:model.type,workspace:workspace.serialize()});
+    status('Проект сохранён в локальной базе данных.');await renderProjects();
   }
   async function openProject(id){
-    const p=await loadProject(id);if(!p)throw new Error('Проект не найден');currentProjectId=id;
-    $('#stereo-solid').value=p.solid.type;renderParams();for(const [k,v] of Object.entries(p.solid.parameters||{})){const input=$('#param-'+k);if(input)input.value=input.dataset.json==='true'?JSON.stringify(v):v;}
-    buildModel();if(p.workspace)workspace.restore(p.workspace);renderWorkspace();if(p.camera||p.display)renderer?.setState({...p.camera?{camera:p.camera}:{},...p.display||{}});
+    const p=await loadProject(id);
+    if(!p)throw new Error('Проект не найден.');
+    if(!p.solid||typeof p.solid.type!=='string'||!p.solid.parameters)throw new Error('Запись проекта повреждена: отсутствуют параметры модели.');
+    const restored=new ConstructionWorkspace();
+    if(p.workspace)restored.restore(p.workspace);
+    const option=SOLID_CATALOG.find(item=>item.id===p.solid.type);
+    if(!option)throw new Error('Тип геометрического тела в проекте больше не поддерживается.');
+    $('#stereo-solid').value=p.solid.type;renderParams();
+    for(const [k,v] of Object.entries(p.solid.parameters)){const input=$('#param-'+k);if(input)input.value=input.dataset.json==='true'?JSON.stringify(v):v;}
+    buildModel();
+    workspace.restore(restored.serialize());
+    currentProjectId=id;renderWorkspace();
+    if(p.camera||p.display)renderer?.setState({...p.camera?{camera:p.camera}:{},...p.display||{}});
     if(p.plane){for(const [k,v] of Object.entries(p.plane)){const input=$('#section-'+k);if(input)input.value=v;}renderSection();}
     status('Проект открыт. Параметры и построения восстановлены.');
   }
@@ -204,9 +246,9 @@ export function mountStereometry(host) {
 
   $('#construction-undo').addEventListener('click',()=>{workspace.undo();renderWorkspace();});$('#construction-redo').addEventListener('click',()=>{workspace.redo();renderWorkspace();});$('#construction-clear').addEventListener('click',()=>{workspace.clear();renderWorkspace();});
   $('#stereo-save').addEventListener('click',()=>saveCurrent().catch(e=>status(e.message)));
-  $('#stereo-export-json').addEventListener('click',async()=>{try{if(!model)buildModel();const id=currentProjectId||await saveProject({type:'stereometry',name:'Экспорт',solid:{type:model.type,parameters:model.parameters},workspace:workspace.serialize()});download('izimat-project.json',new Blob([await exportProject(id)],{type:'application/json'}));}catch(e){status(e.message);}});
+  $('#stereo-export-json').addEventListener('click',async()=>{try{const existing=currentProjectId?await loadProject(currentProjectId):null;const id=await saveProject(collectProject(existing?.name||'Экспорт'));download('izimat-project.json',new Blob([await exportProject(id)],{type:'application/json'}));status('JSON-файл проекта экспортирован.');}catch(e){status(projectStorageError(e));}});
   $('#stereo-import-json').addEventListener('click',()=>$('#stereo-import-file').click());
-  $('#stereo-import-file').addEventListener('change',async e=>{try{const id=await importProject(await e.target.files[0].text());await openProject(id);await renderProjects();}catch(error){status(error.message);}});
+  $('#stereo-import-file').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>5*1024*1024)throw new Error('Файл проекта превышает допустимый размер 5 МБ.');const id=await importProject(await file.text());await openProject(id);await renderProjects();status('Проект импортирован и сохранён локально.');}catch(error){status(projectStorageError(error));}finally{e.target.value='';}});
   $('#stereo-export-png').addEventListener('click',()=>{try{if(!renderer)throw new Error('3D-сцена недоступна.');renderer.render();renderer.renderer.domElement.toBlob(blob=>{if(blob)download('izimat-3d.png',blob);else status('Не удалось сформировать PNG.');});}catch(e){status(e.message);}});
   $('#stereo-export-pdf').addEventListener('click',()=>exportPdf().catch(e=>status(e.message)));
   renderParams();renderWorkspace();renderProjects().catch(e=>status(e.message));renderVectors();
