@@ -48,9 +48,9 @@ export function getCameraFitDistance(radius, fovDegrees, aspect, padding = 1.2) 
 }
 
 export class Geometry3DRenderer {
-  constructor(host,{onSelect=()=>{},onMoveEnd=()=>{},onError=()=>{}}={}) {
+  constructor(host,{onSelect=()=>{},onMoveEnd=()=>{},onError=()=>{},onRestore=()=>{}}={}) {
     if(!host)throw new TypeError('3D host element is required');
-    this.host=host;this.onSelect=onSelect;this.onMoveEnd=onMoveEnd;this.onError=onError;this.disposed=false;this.frameId=null;this.activeConstructionId=null;this.constructionMeshes=new Map();this.objects=[];this.solidRoot=new THREE.Group();this.scene=new THREE.Scene();
+    this.host=host;this.onSelect=onSelect;this.onMoveEnd=onMoveEnd;this.onError=onError;this.onRestore=onRestore;this.disposed=false;this.frameId=null;this.activeConstructionId=null;this.constructionMeshes=new Map();this.objects=[];this.solidRoot=new THREE.Group();this.scene=new THREE.Scene();
     this.scene.background=null;this.camera=new THREE.PerspectiveCamera(42,1,0.01,1000);this.camera.up.set(0,0,1);this.camera.position.set(6,-8,6);
     try {
       this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
@@ -81,16 +81,27 @@ export class Geometry3DRenderer {
     this.transform.addEventListener('mouseUp',()=>{const object=this.transform.object;if(object?.userData?.constructionId){const p=object.position;this.onMoveEnd(object.userData.constructionId,{x:p.x,y:p.y,z:p.z});this.activeConstructionId=null;}});
     this.pointerUpHandler=e=>this._pick(e);
     this.renderer.domElement.addEventListener('pointerup',this.pointerUpHandler);
-    this.contextLostHandler=event=>{
-      event.preventDefault();
-      if(this.contextLost)return;
-      this.contextLost=true;
-      this.controls.enabled=false;
-      this.transform.enabled=false;
-      this.onError(new Error('WebGL-контекст потерян. Перезагрузите раздел 3D-сцены.'));
-    };
+    this.contextLostHandler=event=>this._handleContextLost(event);
+    this.contextRestoredHandler=()=>this._handleContextRestored();
     this.renderer.domElement.addEventListener('webglcontextlost',this.contextLostHandler,false);
+    this.renderer.domElement.addEventListener('webglcontextrestored',this.contextRestoredHandler,false);
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.render();
+  }
+  _handleContextLost(event){
+    event?.preventDefault?.();
+    if(this.disposed||this.contextLost)return;
+    this.contextLost=true;
+    this.controls.enabled=false;
+    this.transform.enabled=false;
+    this.onError(new Error('WebGL-контекст временно потерян. Ожидается восстановление графической сцены.'));
+  }
+  _handleContextRestored(){
+    if(this.disposed)return;
+    this.contextLost=false;
+    this.controls.enabled=true;
+    this.transform.enabled=true;
+    this.resize();
+    this.onRestore();
   }
   _scheduleRender(){
     if(this.disposed||this.frameId!==null)return;
@@ -289,6 +300,7 @@ export class Geometry3DRenderer {
     this.frameId=null;this.resizeObserver?.disconnect();
     this.renderer?.domElement.removeEventListener('pointerup',this.pointerUpHandler);
     this.renderer?.domElement.removeEventListener('webglcontextlost',this.contextLostHandler,false);
+    this.renderer?.domElement.removeEventListener('webglcontextrestored',this.contextRestoredHandler,false);
     this.transform?.detach();this.transform?.dispose?.();this.controls?.dispose();
     this.clearSolid();this.clearPlane();this.clearPlaneIntersection();this.clearSection();
     for(const child of [...this.constructionRoot.children])this._remove(child);
