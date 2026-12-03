@@ -1,4 +1,4 @@
-ORANGE MATH PWA v1.3.0 — GITHUB READY
+ORANGE MATH PWA v1.2.0 — GITHUB READY
 
 Все файлы находятся на одном уровне. Не нужно создавать папки, переносить
 иконки или менять пути вручную.
@@ -15,7 +15,7 @@ ORANGE MATH PWA v1.3.0 — GITHUB READY
 ВАЖНО: index.html должен находиться непосредственно в корне репозитория.
 Не загружайте ZIP как единственный файл — GitHub Pages не распаковывает архив.
 
-ИЗМЕНЕНИЯ v1.3.0:
+ИЗМЕНЕНИЯ v1.2.0:
 - Переработана компоновка калькулятора под большой экран iPad.
 - Верхняя рабочая зона объединяет дисплей и цифровую клавиатуру.
 - В альбомной ориентации ниже располагаются панель Fn слева и широкая история справа.
@@ -29,6 +29,3 @@ ORANGE MATH PWA v1.3.0 — GITHUB READY
 Для установки и Service Worker нужен HTTPS (GitHub Pages подходит).
 
 ТЕСТЫ (не нужны для публикации): Node.js 18+ и команда npm test.
-
-
-GitHub upload: upload ALL files from this archive directly into the repository root. index.html must be in the root.

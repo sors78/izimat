@@ -76,64 +76,15 @@
             </div>
 
             <div class="keypad panel" aria-label="Клавиатура калькулятора">
-              <div class="keypad-top"><span class="eyebrow">SCIENTIFIC CALCULATOR</span><div class="keypad-actions"><button class="angle-btn active" data-angle="deg" aria-pressed="true">DEG</button><button class="angle-btn" data-angle="rad" aria-pressed="false">RAD</button></div></div>
-              <div class="key-grid scientific-grid">
-                <button class="key function-key" data-key="(">(</button>
-                <button class="key function-key" data-key=")">)</button>
-                <button class="key function-key" data-insert="sin(">sin</button>
-                <button class="key function-key" data-insert="cos(">cos</button>
-                <button class="key function-key" data-insert="tan(">tan</button>
-                <button class="key function-key" data-insert="ln(">ln</button>
-                <button class="key utility" data-key="AC">C</button>
-                <button class="key utility" data-insert="-(">±</button>
-                <button class="key utility" data-insert="percent(">％</button>
-                <button class="key operator" data-key="/">÷</button>
-
-                <button class="key function-key" data-template="square">x²</button>
-                <button class="key function-key" data-template="power">xʸ</button>
-                <button class="key function-key" data-insert="asin(">sin⁻¹</button>
-                <button class="key function-key" data-insert="acos(">cos⁻¹</button>
-                <button class="key function-key" data-insert="atan(">tan⁻¹</button>
-                <button class="key function-key" data-insert="exp(">eˣ</button>
-                <button class="key" data-key="7">7</button>
-                <button class="key" data-key="8">8</button>
-                <button class="key" data-key="9">9</button>
-                <button class="key operator" data-key="*">×</button>
-
-                <button class="key function-key" data-template="sqrt">²√x</button>
-                <button class="key function-key" data-template="root">ⁿ√x</button>
-                <button class="key function-key" data-insert="cbrt(">∛x</button>
-                <button class="key function-key" data-insert="abs(">|x|</button>
-                <button class="key function-key" data-template="lg">log₁₀</button>
-                <button class="key function-key" data-template="log">logₐ</button>
-                <button class="key" data-key="4">4</button>
-                <button class="key" data-key="5">5</button>
-                <button class="key" data-key="6">6</button>
-                <button class="key operator" data-key="-">−</button>
-
-                <button class="key function-key" data-insert="factorial(">x!</button>
-                <button class="key function-key" data-insert="sinh(">sinh</button>
-                <button class="key function-key" data-insert="cosh(">cosh</button>
-                <button class="key function-key" data-insert="tanh(">tanh</button>
-                <button class="key function-key" data-insert="pi">π</button>
-                <button class="key function-key" data-insert="e">e</button>
-                <button class="key" data-key="1">1</button>
-                <button class="key" data-key="2">2</button>
-                <button class="key" data-key="3">3</button>
-                <button class="key operator" data-key="+">+</button>
-
-                <button class="key function-key" data-angle="rad">Rad</button>
-                <button class="key function-key" data-insert="cot(">ctg</button>
-                <button class="key function-key" data-insert="sqrt(">√x</button>
-                <button class="key function-key" data-insert="log(">log</button>
-                <button class="key function-key" data-insert="pi">π</button>
-                <button class="key function-key" data-insert="; ">;</button>
-                <button class="key utility" id="backspace" aria-label="Удалить последний символ">⌫</button>
-                <button class="key" data-key="0">0</button>
-                <button class="key" data-key=".">.</button>
-                <button class="key equals" data-key="=">=</button>
+              <div class="keypad-top"><span class="eyebrow">КЛАВИАТУРА</span><div class="keypad-actions"><button id="backspace" class="clear-link" aria-label="Удалить последний символ">⌫</button><button id="fn-toggle" class="fn-toggle" aria-expanded="false" aria-controls="fn-panel">Fn</button></div></div>
+              <div class="key-grid">
+                <button class="key utility" data-key="AC">AC</button><button class="key utility" data-key="(">(</button><button class="key utility" data-key=")">)</button><button class="key operator" data-key="/">÷</button>
+                <button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button><button class="key operator" data-key="*">×</button>
+                <button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button><button class="key operator" data-key="-">−</button>
+                <button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button><button class="key operator" data-key="+">+</button>
+                <button class="key" data-key="0">0</button><button class="key" data-key=".">.</button><button class="key operator" data-key="^">xʸ</button><button class="key equals" data-key="=">=</button>
               </div>
-              <div class="keypad-foot"><span>Научный калькулятор · RAD / DEG</span></div><span>Нажмите Fn для функций</span></div>
+              <div class="keypad-foot"><span>Нажмите Fn для функций</span></div>
             </div>
           </div>
         </div>
@@ -204,7 +155,7 @@
       <button class="nav-tab" data-view="reference"><span class="nav-icon">▤</span><span>Формулы</span></button>
     </nav>
 
-    <footer class="app-footer"><span>ORANGE MATH <b>v1.2.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
+    <footer class="app-footer"><span>ORANGE MATH <b>v1.4.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -212,7 +163,7 @@
     <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="about-title">
       <button id="close-about" class="modal-close" aria-label="Закрыть">×</button>
       <div class="brand-mark large"><span></span><span></span><span></span></div>
-      <p class="eyebrow">ВЕРСИЯ 1.3.1</p><h2 id="about-title">Orange Math</h2>
+      <p class="eyebrow">ВЕРСИЯ 1.4.0</p><h2 id="about-title">Orange Math</h2>
       <p>Школьный математический калькулятор для iPhone и iPad. Вычисления и решение задач выполняются прямо на устройстве. После первой загрузки приложение доступно офлайн.</p>
       <div class="about-list"><span>✓ Без регистрации</span><span>✓ Без внешних библиотек</span><span>✓ История хранится на устройстве</span><span>✓ Поддержка iOS и iPadOS</span></div>
       <p class="about-note">Это учебный инструмент. Численные корни нелинейных уравнений являются приближёнными и требуют проверки.</p>
