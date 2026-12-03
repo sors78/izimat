@@ -6,7 +6,7 @@ import {
   angleBetweenLines3, distanceBetweenLines3
 } from './spatial-engine.js';
 import {
-  createPlaneByEquation, createPlaneByPoints, createPlaneByPointNormal,
+  createPlaneByEquation, createPlaneByPoints, createPlaneByPointNormal, createPlaneByPointDirections,
   comparePlanes, compareLinePlane, solveThreePlanes
 } from './plane-engine.js';
 
@@ -34,6 +34,22 @@ const fmt = value => {
   if (Math.abs(value) < 1e-10) return '0';
   return Number(value.toPrecision(9)).toString();
 };
+
+/** Keep vector arithmetic available even when an angle is undefined for a zero vector. */
+export function calculateVectorMetrics(a, b) {
+  const lengthA = norm3(a), lengthB = norm3(b);
+  return {
+    lengthA,
+    lengthB,
+    sum: add3(a, b),
+    difference: sub3(a, b),
+    dot: dot3(a, b),
+    cross: cross3(a, b),
+    angle: lengthA === 0 || lengthB === 0 ? null : angleBetween3(a, b),
+    parallel: vectorsParallel3(a, b),
+    perpendicular: vectorsPerpendicular3(a, b)
+  };
+}
 const pointText = p => `(${fmt(p.x)}; ${fmt(p.y)}; ${fmt(p.z)})`;
 const vectorText = pointText;
 const degrees = radians => `${fmt(radians * 180 / Math.PI)}° (${fmt(radians)} рад)`;
@@ -91,8 +107,9 @@ function lineFields(prefix, title, mode = 'direction') {
   return `<fieldset class="spatial-fieldset"><legend>${title}</legend><label class="spatial-field"><span>Способ задания</span><select data-line-mode="${prefix}"><option value="direction" ${mode==='direction'?'selected':''}>Точка и направляющий вектор</option><option value="points" ${mode==='points'?'selected':''}>Две точки</option></select></label><div data-line-group="${prefix}" data-mode="direction">${point(prefix+'p','Точка P')}${vector(prefix+'d','Направляющий вектор d',['1','0','0'])}</div><div data-line-group="${prefix}" data-mode="points" hidden>${point(prefix+'a','Точка A')}${point(prefix+'b','Точка B',['1','1','1'])}</div></fieldset>`;
 }
 function planeModeFields() {
-  return `<label class="spatial-field"><span>Способ задания плоскости</span><select id="spatial-plane-mode"><option value="normal">Точка и нормаль</option><option value="points">Три точки</option><option value="equation">Уравнение</option></select></label>
+  return `<label class="spatial-field"><span>Способ задания плоскости</span><select id="spatial-plane-mode"><option value="normal">Точка и нормаль</option><option value="directions">Точка и два направления</option><option value="points">Три точки</option><option value="equation">Уравнение</option></select></label>
   <div data-plane-group="normal">${point('cp','Точка P')}${vector('cn','Нормаль n',['0','0','1'])}</div>
+  <div data-plane-group="directions" hidden>${point('dp','Точка P')}${vector('du','Направление u',['1','0','0'])}${vector('dv','Направление v',['0','1','0'])}</div>
   <div data-plane-group="points" hidden>${point('cax','Точка A')}${point('cbx','Точка B',['1','0','0'])}${point('ccx','Точка C',['0','1','0'])}</div>
   <div data-plane-group="equation" hidden>${equation('c','Коэффициенты плоскости')}</div>`;
 }
@@ -100,8 +117,8 @@ export function mountSpatialTools(root) {
   if (!root || root.dataset.mounted === 'true') return;
   root.dataset.mounted = 'true';
   root.innerHTML = `
-    <div class="section-heading spatial-page-heading"><div><p class="eyebrow">IZIMAT PRO · АНАЛИТИЧЕСКАЯ ГЕОМЕТРИЯ</p><h1>Прямые и плоскости</h1></div><span class="level-pill">Векторы · 3D</span></div>
-    <p class="spatial-intro">Инструменты используют пространственное ядро IZIMAT. Координаты вводятся в выбранных единицах; углы выводятся в градусах и радианах.</p>
+    <div class="section-heading spatial-page-heading"><div><p class="eyebrow">IZIMAT PRO · АНАЛИТИЧЕСКАЯ ГЕОМЕТРИЯ</p><h1>Прямые и плоскости</h1></div><label class="spatial-unit-control">Единицы координат<select id="spatial-unit"><option value="ед.">ед.</option><option value="мм">мм</option><option value="см">см</option><option value="м">м</option></select></label></div>
+    <p class="spatial-intro">Инструменты используют пространственное ядро IZIMAT. Длины и расстояния выводятся в выбранных единицах; углы — в градусах и радианах. Коэффициенты уравнений плоскостей задаются безразмерно.</p>
     <div class="spatial-grid">
       ${card('ВЕКТОРЫ','Операции с векторами','Длина, сумма и разность, скалярное и векторное произведения, угол и взаимная перпендикулярность.',form('spatial-vectors',
         `${vector('va','Вектор a',['1','2','3'])}${vector('vb','Вектор b',['2','1','0'])}`,
@@ -120,7 +137,7 @@ export function mountSpatialTools(root) {
         `${equation('t1','Уравнение 1',['1','0','0','-1'])}${equation('t2','Уравнение 2',['0','1','0','-2'])}${equation('t3','Уравнение 3',['0','0','1','-3'])}`,
         'Решить систему'))}
     </div>
-    <p class="info-strip spatial-note"><span class="info-icon">i</span><span><strong>Точность.</strong> Вычисления выполняются с исходной точностью чисел JavaScript; округление применяется только при отображении. Нулевые направляющие векторы и вырожденные плоскости отклоняются с пояснением.</span></p>`;
+    <p class="info-strip spatial-note"><span class="info-icon">i</span><span><strong>Точность.</strong> Вычисления выполняются с исходной точностью чисел JavaScript; округление применяется только при отображении. Выбранная единица относится ко всем координатам и линейным величинам. Нулевые направляющие векторы и вырожденные плоскости отклоняются с пояснением.</span></p>`;
 
   root.querySelectorAll('[data-line-mode]').forEach(select => {
     const update = () => root.querySelectorAll(`[data-line-group="${select.dataset.lineMode}"]`).forEach(group => { group.hidden = group.dataset.mode !== select.value; });
@@ -138,22 +155,23 @@ export function mountSpatialTools(root) {
   on('spatial-vectors', formNode => {
     const v = readValues(formNode,['vax','vay','vaz','vbx','vby','vbz']);
     const a=readPoint(v,'va'),b=readPoint(v,'vb');
-    const angle = angleBetween3(a,b);
+    const metrics=calculateVectorMetrics(a,b);
+    const unit=root.querySelector('#spatial-unit').value;
     setResult(root,'spatial-result-vectors',[
-      `|a| = ${fmt(norm3(a))}; |b| = ${fmt(norm3(b))}`,
-      `a + b = ${vectorText(add3(a,b))}`,
-      `a − b = ${vectorText(sub3(a,b))}`,
-      `a · b = ${fmt(dot3(a,b))}`,
-      `a × b = ${vectorText(cross3(a,b))}`,
-      `Угол: ${degrees(angle)}`,
-      `Параллельны: ${vectorsParallel3(a,b)?'да':'нет'}; перпендикулярны: ${vectorsPerpendicular3(a,b)?'да':'нет'}`
+      `|a| = ${fmt(metrics.lengthA)} ${unit}; |b| = ${fmt(metrics.lengthB)} ${unit}`,
+      `a + b = ${vectorText(metrics.sum)}`,
+      `a − b = ${vectorText(metrics.difference)}`,
+      `a · b = ${fmt(metrics.dot)}`,
+      `a × b = ${vectorText(metrics.cross)}`,
+      `Угол: ${metrics.angle===null?'не определён для нулевого вектора':degrees(metrics.angle)}`,
+      `Параллельны: ${metrics.parallel?'да':'нет'}; перпендикулярны: ${metrics.perpendicular?'да':'нет'}`
     ]);
   });
   on('spatial-lines', formNode => {
     const first=constructLine(formNode,'l1'),second=constructLine(formNode,'l2');
     const relation=lineRelation(first,second);
     const labels={coincident:'совпадают',parallel:'параллельны',intersecting:'пересекаются',skew:'скрещиваются'};
-    const lines=[`Прямые ${labels[relation.relation] || relation.relation}.`,`Угол: ${degrees(angleBetweenLines3(first,second))}`,`Расстояние: ${fmt(distanceBetweenLines3(first,second))} ед.`];
+    const lines=[`Прямые ${labels[relation.relation] || relation.relation}.`,`Угол: ${degrees(angleBetweenLines3(first,second))}`,`Расстояние: ${fmt(distanceBetweenLines3(first,second))} ${root.querySelector('#spatial-unit').value}`];
     if(relation.point) lines.push(`Точка пересечения: ${pointText(relation.point)}`);
     if(relation.closestPoints) lines.push(`Ближайшие точки: ${pointText(relation.closestPoints[0])} и ${pointText(relation.closestPoints[1])}`);
     setResult(root,'spatial-result-lines',lines);
@@ -161,9 +179,11 @@ export function mountSpatialTools(root) {
   on('spatial-plane-build', formNode => {
     let plane;
     if(planeMode.value==='normal') { const v=readValues(formNode,['cpx','cpy','cpz','cnx','cny','cnz']); plane=createPlaneByPointNormal(readPoint(v,'cp'),readPoint(v,'cn')); }
+    else if(planeMode.value==='directions') { const v=readValues(formNode,['dpx','dpy','dpz','dux','duy','duz','dvx','dvy','dvz']); plane=createPlaneByPointDirections(readPoint(v,'dp'),readPoint(v,'du'),readPoint(v,'dv')); }
     else if(planeMode.value==='points') { const v=readValues(formNode,['caxx','caxy','caxz','cbxx','cbxy','cbxz','ccxx','ccxy','ccxz']); plane=createPlaneByPoints(readPoint(v,'cax'),readPoint(v,'cbx'),readPoint(v,'ccx')); }
     else { const v=readValues(formNode,['cA','cB','cC','cD']); plane=readEquation(v,'c'); }
-    setResult(root,'spatial-result-plane-build',[`Уравнение: ${equationText(plane)}`,`Нормаль: ${vectorText(plane.normal)}`,`D = ${fmt(plane.D)}`]);
+    const unit=root.querySelector('#spatial-unit').value;
+    setResult(root,'spatial-result-plane-build',[`Уравнение: ${equationText(plane)}`,`Нормаль: ${vectorText(plane.normal)}`,`D = ${fmt(plane.D)} ${unit}`]);
   });
   on('spatial-line-plane', formNode => {
     const line=constructLine(formNode,'lp');
@@ -173,7 +193,7 @@ export function mountSpatialTools(root) {
     const labels={contained:'прямая лежит в плоскости',parallel:'прямая параллельна плоскости',intersecting:'прямая пересекает плоскость'};
     const lines=[labels[result.relation] || result.relation,`Угол между прямой и плоскостью: ${degrees(result.angle)}`];
     if(result.point) lines.push(`Точка пересечения: ${pointText(result.point)}`);
-    if(result.relation==='parallel') lines.push(`Расстояние: ${fmt(result.distance)} ед.`);
+    if(result.relation==='parallel') lines.push(`Расстояние: ${fmt(result.distance)} ${root.querySelector('#spatial-unit').value}`);
     setResult(root,'spatial-result-line-plane',lines);
   });
   on('spatial-planes', formNode => {
@@ -181,7 +201,7 @@ export function mountSpatialTools(root) {
     const result=comparePlanes(readEquation(v,'p1'),readEquation(v,'p2'));
     const labels={coincident:'плоскости совпадают',parallel:'плоскости параллельны',intersecting:'плоскости пересекаются по прямой'};
     const lines=[labels[result.relation] || result.relation,`Угол: ${degrees(result.angle)}`];
-    if(result.relation==='parallel') lines.push(`Расстояние: ${fmt(result.distance)} ед.`);
+    if(result.relation==='parallel') lines.push(`Расстояние: ${fmt(result.distance)} ${root.querySelector('#spatial-unit').value}`);
     if(result.line) lines.push(`Точка на линии: ${pointText(result.line.point)}; направление: ${vectorText(result.line.direction)}`);
     setResult(root,'spatial-result-planes',lines);
   });
