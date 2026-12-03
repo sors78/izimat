@@ -27,7 +27,7 @@ export class Geometry3DRenderer {
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.render();
   }
   _remove(node){if(!node)return;node.traverse?.(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose?.();});this.scene.remove(node);}
-  clearSolid(){if(this.selectedOverlay)this._remove(this.selectedOverlay);this.selectedOverlay=null;this.transform.detach();this.solidMesh=null;this.solidEdges=null;this.solidVertices=null;for(const child of [...this.solidRoot.children])this._remove(child);this.solidRoot.clear();this.objects=[];}
+  clearSolid(){if(this.selectedOverlay)this._remove(this.selectedOverlay);this.selectedOverlay=null;this.transform.detach();this.solidMesh=null;this.solidEdges=null;this.solidVertices=null;this.solidLabels=null;for(const child of [...this.solidRoot.children])this._remove(child);this.solidRoot.clear();this.objects=[];}
   _meshFromPolyhedron(model){
     const positions=[];for(const face of model.faces||[]){for(let i=1;i<face.length-1;i++){for(const id of [face[0],face[i],face[i+1]]){const p=model.vertices[id];positions.push(p.x,p.y,p.z);}}}
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();
@@ -36,7 +36,8 @@ export class Geometry3DRenderer {
     const group=new THREE.Group();group.add(mesh,edges);
     const vertexPositions=(model.vertices||[]).flatMap(p=>[p.x,p.y,p.z]),vg=new THREE.BufferGeometry();vg.setAttribute('position',new THREE.Float32BufferAttribute(vertexPositions,3));
     const vertices=new THREE.Points(vg,new THREE.PointsMaterial({color:0x22252b,size:.09,sizeAttenuation:true}));vertices.userData={kind:'vertex',model};group.add(vertices);;
-    mesh.userData={selectable:true,kind:'face',model};this.objects=[mesh,edges,vertices];this.solidMesh=mesh;this.solidEdges=edges;this.solidVertices=vertices;this._applyRenderMode();return group;
+    mesh.userData={selectable:true,kind:'face',model};this.objects=[mesh,edges,vertices];const labels=new THREE.Group();(model.vertices||[]).forEach((p,i)=>{const canvas=document.createElement('canvas');canvas.width=96;canvas.height=48;const ctx=canvas.getContext('2d');ctx.clearRect(0,0,96,48);ctx.fillStyle='#252a31';ctx.font='bold 30px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('V'+(i+1),48,24);const texture=new THREE.CanvasTexture(canvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));sprite.position.set(p.x,p.y,p.z+.12);sprite.scale.set(.32,.16,1);labels.add(sprite);});group.add(labels);
+    this.solidMesh=mesh;this.solidEdges=edges;this.solidVertices=vertices;this.solidLabels=labels;this._applyRenderMode();return group;
   }
   _meshFromCurved(model){
     const p=model.parameters||{};let geometry;
@@ -46,13 +47,14 @@ export class Geometry3DRenderer {
     geometry.rotateX(Math.PI/2);if(model.kind!=='sphere'){const shift=p.shift||{x:0,y:0,z:p.h||2},length=Math.hypot(shift.x,shift.y,shift.z)||1;geometry.scale(1,1,length/(p.h||2));geometry.translate(0,0,length/2);geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(shift.x,shift.y,shift.z).normalize()));}
     const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xf28a3a,roughness:.5,metalness:.05,side:THREE.DoubleSide}));
     const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),new THREE.LineBasicMaterial({color:0x33363d}));
-    edges.userData={kind:'edge'};mesh.userData={selectable:true,kind:'surface',model};this.objects=[mesh,edges];this.solidMesh=mesh;this.solidEdges=edges;this.solidVertices=null;this._applyRenderMode();const g=new THREE.Group();g.add(mesh,edges);return g;
+    edges.userData={kind:'edge'};mesh.userData={selectable:true,kind:'surface',model};this.objects=[mesh,edges];this.solidMesh=mesh;this.solidEdges=edges;this.solidVertices=null;this.solidLabels=null;this._applyRenderMode();const g=new THREE.Group();g.add(mesh,edges);return g;
   }
   _applyRenderMode(){
     const mesh=this.solidMesh,edges=this.solidEdges,vertices=this.solidVertices;if(!mesh)return;
     mesh.visible=['solid','wireframe','transparent'].includes(this.renderMode);mesh.material.wireframe=this.renderMode==='wireframe';mesh.material.transparent=this.renderMode==='transparent';mesh.material.opacity=this.renderMode==='transparent'?.2:1;mesh.material.needsUpdate=true;
     if(edges)edges.visible=['solid','wireframe','transparent','hidden-edges','edges'].includes(this.renderMode);
     if(vertices)vertices.visible=['solid','wireframe','transparent','vertices','labels'].includes(this.renderMode);
+    if(this.solidLabels)this.solidLabels.visible=this.renderMode==='labels';
     this.render();
   }
   setRenderMode(mode){const supported=['solid','wireframe','transparent','hidden-edges','edges','vertices','labels'];if(!supported.includes(mode))throw new RangeError('Unsupported render mode');this.renderMode=mode;this._applyRenderMode();}
