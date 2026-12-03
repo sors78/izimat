@@ -110,7 +110,8 @@ export function linePlaneIntersection(line,plane,tolerance=DEFAULT_TOLERANCE) {
 export function planePlaneIntersection(p1,p2,tolerance=DEFAULT_TOLERANCE) {
   const direction=cross3(p1.normal,p2.normal),length=normSq3(direction);
   if(length<=tolerance*tolerance) {
-    const distance=Math.abs(p1.D-p2.D);
+    const alignedD=dot3(p1.normal,p2.normal)>=0?p2.D:-p2.D;
+    const distance=Math.abs(p1.D-alignedD);
     return distance<=tolerance?{relation:'coincident'}:{relation:'parallel',distance};
   }
   const c1=-p1.D,c2=-p2.D;
@@ -130,7 +131,7 @@ export function threePlaneIntersection(p1,p2,p3,tolerance=DEFAULT_TOLERANCE) {
 }
 export function distanceParallelPlanes(p1,p2,tolerance=DEFAULT_TOLERANCE) {
   if(norm3(cross3(p1.normal,p2.normal))>tolerance) throw new RangeError('Planes are not parallel');
-  return Math.abs(p1.D-p2.D);
+  return Math.abs(p1.D-(dot3(p1.normal,p2.normal)>=0?p2.D:-p2.D));
 }
 export function transformPoint3(p,matrix) {
   if(!matrix||matrix.length!==16) throw new TypeError('Expected a 4x4 column-major matrix');
