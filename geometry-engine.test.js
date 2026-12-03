@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {triangle,rightTriangle,polygon,coordinateGeometry,vectorGeometry,circleGeometry,solidGeometry,circleLineIntersection} from './geometry-engine.js';
+const near=(a,b,t=1e-8)=>assert.ok(Math.abs(a-b)<t,`${a} != ${b}`);
+test('triangle: Heron, radii, heights and angle sum',()=>{const r=triangle({a:3,b:4,c:5});near(r.area,6);near(r.inradius,1);near(r.circumradius,2.5);near(r.angles.reduce((a,b)=>a+b,0),180);});
+test('triangle domain validation',()=>assert.throws(()=>triangle({a:1,b:2,c:4}),/неравенство/));
+test('right triangle and missing hypotenuse',()=>{const r=rightTriangle({a:3,b:4});near(r.c,5);near(r.area,6);});
+test('polygon shoelace and centroid',()=>{const r=polygon({vertices:[{x:0,y:0},{x:4,y:0},{x:4,y:3},{x:0,y:3}]});near(r.area,12);near(r.perimeter,14);near(r.centroid.x,2);near(r.centroid.y,1.5);});
+test('coordinate and vector geometry',()=>{const r=coordinateGeometry({a:{x:0,y:0},b:{x:3,y:4}});near(r.distance,5);near(r.midpoint.x,1.5);const v=vectorGeometry({u:{x:1,y:0},v:{x:0,y:1}});near(v.dot,0);near(v.angle,90);});
+test('circle and solids',()=>{near(circleGeometry({r:2}).area,Math.PI*4);near(solidGeometry('cube',{a:3}).volume,27);near(solidGeometry('cylinder',{r:2,h:5}).volume,20*Math.PI);near(solidGeometry('sphere',{r:3}).surface,36*Math.PI);});
+test('line-circle intersection',()=>{const r=circleLineIntersection({x0:0,y0:0,r:5,A:0,B:1,C:0});assert.equal(r.count,2);near(Math.abs(r.points[0].x),5);});

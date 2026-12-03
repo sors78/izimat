@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orange-math-shell-v1.9.1';
+const CACHE_NAME = 'izimat-shell-v2.0.0-rc1';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './styles.css',
   './app.js',
   './math-engine.js',
+  './geometry-engine.js',
   './favicon.svg',
   './icon-16.png',
   './icon-32.png',

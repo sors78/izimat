@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Orange Math — алгебра 7–11",
-  "short_name": "Orange Math",
-  "description": "Офлайн-калькулятор и решатель задач по алгебре 7–11 классов",
+  "name": "izimat — математика 7–11",
+  "short_name": "izimat",
+  "description": "Офлайн-калькулятор и математический решатель для школы и не только",
   "lang": "ru-RU",
   "start_url": "./",
   "scope": "./",

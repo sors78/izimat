@@ -1,70 +1,146 @@
+
+> izimat-pwa@2.0.0-rc1 test
+> node --test *.test.js
+
 TAP version 13
-# Subtest: basic arithmetic, precedence and implicit multiplication
-ok 1 - basic arithmetic, precedence and implicit multiplication
+# Subtest: triangle: Heron, radii, heights and angle sum
+ok 1 - triangle: Heron, radii, heights and angle sum
   ---
-  duration_ms: 1.897693
+  duration_ms: 1.141678
+  type: 'test'
+  ...
+# Subtest: triangle domain validation
+ok 2 - triangle domain validation
+  ---
+  duration_ms: 1.580135
+  type: 'test'
+  ...
+# Subtest: right triangle and missing hypotenuse
+ok 3 - right triangle and missing hypotenuse
+  ---
+  duration_ms: 0.358049
+  type: 'test'
+  ...
+# Subtest: polygon shoelace and centroid
+ok 4 - polygon shoelace and centroid
+  ---
+  duration_ms: 0.48037
+  type: 'test'
+  ...
+# Subtest: coordinate and vector geometry
+ok 5 - coordinate and vector geometry
+  ---
+  duration_ms: 0.441983
+  type: 'test'
+  ...
+# Subtest: circle and solids
+ok 6 - circle and solids
+  ---
+  duration_ms: 0.350538
+  type: 'test'
+  ...
+# Subtest: line-circle intersection
+ok 7 - line-circle intersection
+  ---
+  duration_ms: 0.627498
+  type: 'test'
+  ...
+# Subtest: basic arithmetic, precedence and implicit multiplication
+ok 8 - basic arithmetic, precedence and implicit multiplication
+  ---
+  duration_ms: 5.728036
   type: 'test'
   ...
 # Subtest: roots and logarithms
-ok 2 - roots and logarithms
+ok 9 - roots and logarithms
   ---
-  duration_ms: 0.84229
+  duration_ms: 7.653693
   type: 'test'
   ...
 # Subtest: trigonometry angle modes
-ok 3 - trigonometry angle modes
+ok 10 - trigonometry angle modes
   ---
-  duration_ms: 0.193084
+  duration_ms: 0.180256
   type: 'test'
   ...
 # Subtest: linear and quadratic equations are solved analytically
-ok 4 - linear and quadratic equations are solved analytically
+ok 11 - linear and quadratic equations are solved analytically
   ---
-  duration_ms: 1.033071
+  duration_ms: 1.167286
   type: 'test'
   ...
 # Subtest: biquadratic-like polynomial and repeated roots
-ok 5 - biquadratic-like polynomial and repeated roots
+ok 12 - biquadratic-like polynomial and repeated roots
   ---
-  duration_ms: 1.732331
+  duration_ms: 2.680331
   type: 'test'
   ...
 # Subtest: simple exponential and logarithmic equations transform to polynomial form
-ok 6 - simple exponential and logarithmic equations transform to polynomial form
+ok 13 - simple exponential and logarithmic equations transform to polynomial form
   ---
-  duration_ms: 0.46149
+  duration_ms: 0.472608
   type: 'test'
   ...
 # Subtest: numerical solver rejects tangent asymptotes and confines Newton search
-ok 7 - numerical solver rejects tangent asymptotes and confines Newton search
+ok 14 - numerical solver rejects tangent asymptotes and confines Newton search
   ---
-  duration_ms: 14.894765
+  duration_ms: 20.733394
   type: 'test'
   ...
 # Subtest: linear system 2x2
-ok 8 - linear system 2x2
+ok 15 - linear system 2x2
   ---
-  duration_ms: 0.553164
+  duration_ms: 0.759062
   type: 'test'
   ...
 # Subtest: guardrails for invalid syntax and division by zero
-ok 9 - guardrails for invalid syntax and division by zero
+ok 16 - guardrails for invalid syntax and division by zero
   ---
-  duration_ms: 323.795393
+  duration_ms: 337.694379
   type: 'test'
   ...
 # Subtest: number formatting
-ok 10 - number formatting
+ok 17 - number formatting
   ---
-  duration_ms: 0.660101
+  duration_ms: 1.620745
   type: 'test'
   ...
-1..10
-# tests 10
+# Subtest: visual mathematical notation: roots, indexed roots, logarithms and superscripts
+ok 18 - visual mathematical notation: roots, indexed roots, logarithms and superscripts
+  ---
+  duration_ms: 0.356047
+  type: 'test'
+  ...
+# Subtest: compound logarithmic expressions are evaluated inside powers
+ok 19 - compound logarithmic expressions are evaluated inside powers
+  ---
+  duration_ms: 0.259884
+  type: 'test'
+  ...
+# Subtest: equations with a compound logarithmic exponent become polynomials
+ok 20 - equations with a compound logarithmic exponent become polynomials
+  ---
+  duration_ms: 24.444433
+  type: 'test'
+  ...
+# Subtest: polynomial expressions up to degree twelve are supported
+ok 21 - polynomial expressions up to degree twelve are supported
+  ---
+  duration_ms: 0.939729
+  type: 'test'
+  ...
+# Subtest: symbolic derivatives and definite integration
+ok 22 - symbolic derivatives and definite integration
+  ---
+  duration_ms: 2.825606
+  type: 'test'
+  ...
+1..22
+# tests 22
 # suites 0
-# pass 10
+# pass 22
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 412.194735
+# duration_ms 505.509116

@@ -7,7 +7,7 @@
   <meta name="description" content="Офлайн-калькулятор и решатель задач по алгебре 7–11 классов.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Orange Math">
+  <meta name="apple-mobile-web-app-title" content="izimat">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -20,14 +20,14 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
   <link rel="stylesheet" href="./styles.css">
-  <title>Orange Math</title>
+  <title>izimat</title>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#calc" aria-label="Orange Math — главная">
+      <a class="brand" href="#calc" aria-label="izimat — главная">
         <span class="brand-mark"><span></span><span></span><span></span></span>
-        <span class="brand-copy"><strong>ORANGE<span> MATH</span></strong></span>
+        <span class="brand-copy"><strong>izi<span>mat</span></strong></span>
       </a>
       <div class="topbar-actions">
         <div class="angle-switch" role="group" aria-label="Единицы углов">
@@ -61,7 +61,7 @@
               <div class="panel-heading"><div><span class="eyebrow">БЫСТРЫЙ ДОСТУП</span><h2>Функции</h2></div><button class="clear-link" id="close-fn" aria-label="Закрыть меню функций">Закрыть ×</button></div>
               <div class="function-groups">
                 <div class="function-group"><span class="group-name">Степени и корни</span><div class="function-chips">
-                  <button data-template="square" class="function-chip">x²</button><button data-template="power" class="function-chip">xʸ</button><button data-template="sqrt" class="function-chip">√x</button><button data-template="root" class="function-chip">ⁿ√x</button><button data-insert="cbrt(" class="function-chip">∛x</button><button data-insert="abs(" class="function-chip">|x|</button>
+                  <button data-template="square" class="function-chip">x²</button><button data-template="power" class="function-chip">xʸ</button><button data-template="powerExpression" class="function-chip">x^(выражение)</button><button data-template="sqrt" class="function-chip">√x</button><button data-template="root" class="function-chip">ⁿ√x</button><button data-insert="cbrt(" class="function-chip">∛x</button><button data-insert="abs(" class="function-chip">|x|</button>
                 </div></div>
                 <div class="function-group"><span class="group-name">Логарифмы</span><div class="function-chips">
                   <button data-template="lg" class="function-chip">lg</button><button data-template="ln" class="function-chip">ln</button><button data-template="log2" class="function-chip">log₂</button><button data-template="log" class="function-chip">logₐ</button>
@@ -153,6 +153,9 @@
           <article class="panel formula-card"><span class="formula-category">ГЕОМЕТРИЧЕСКАЯ ПРОГРЕССИЯ</span><h2>Формулы</h2><div class="formula">bₙ = b₁qⁿ⁻¹</div><div class="formula">Sₙ = b₁(qⁿ−1)/(q−1), q ≠ 1</div><div class="formula">S∞ = b₁/(1−q), |q| &lt; 1</div></article>
           <article class="panel formula-card"><span class="formula-category">ТРИГОНОМЕТРИЯ</span><h2>Формулы приведения и суммы</h2><div class="formula">sin(α±β)=sinαcosβ±cosαsinβ</div><div class="formula">cos(α±β)=cosαcosβ∓sinαsinβ</div><div class="formula">sin 2α = 2sinαcosα</div><div class="formula">cos 2α = cos²α−sin²α</div><div class="formula">tg(α±β)=(tgα±tgβ)/(1∓tgαtgβ)</div></article>
           <article class="panel formula-card"><span class="formula-category">ГЕОМЕТРИЯ · ПЛОЩАДИ</span><h2>Основные фигуры</h2><div class="formula">Sпрямоуг. = ab</div><div class="formula">Sквадрата = a²</div><div class="formula">Sтреуг. = ah/2</div><div class="formula">Sпараллелограмма = ah</div><div class="formula">Sтрапеции = (a+b)h/2</div><div class="formula">Sкруга = πr²; C = 2πr</div></article>
+          <article class="panel formula-card"><span class="formula-category">ГЕОМЕТРИЯ · СТЕРЕОМЕТРИЯ</span><h2>Объёмы и поверхности</h2><div class="formula">Vпризмы = Sосн · h</div><div class="formula">Vпирамиды = Sосн · h / 3</div><div class="formula">Vцилиндра = πr²h</div><div class="formula">Vконуса = πr²h / 3</div><div class="formula">Vшара = 4πr³ / 3</div><div class="formula">Sсферы = 4πr²</div><div class="formula">Sбок. цилиндра = 2πrh</div><div class="formula">Sбок. конуса = πrl</div></article>
+          <article class="panel formula-card"><span class="formula-category">ГЕОМЕТРИЯ · ТРЕУГОЛЬНИК</span><h2>Тригонометрия треугольника</h2><div class="formula">a² = b² + c² − 2bc·cos α</div><div class="formula">S = ab·sin γ / 2</div><div class="formula">a / sin α = b / sin β = c / sin γ</div><div class="formula">R = a / (2sin α)</div><div class="formula">r = S / p</div><p class="formula-note">Теорема косинусов, теорема синусов, радиусы описанной и вписанной окружностей.</p></article>
+          <article class="panel formula-card"><span class="formula-category">АНАЛИТИЧЕСКАЯ ГЕОМЕТРИЯ</span><h2>Координаты и векторы</h2><div class="formula">AB = √((x₂−x₁)²+(y₂−y₁)²)</div><div class="formula">M = ((x₁+x₂)/2; (y₁+y₂)/2)</div><div class="formula">k = (y₂−y₁)/(x₂−x₁)</div><div class="formula">y−y₁ = k(x−x₁)</div><div class="formula">a⃗·b⃗ = |a⃗||b⃗|cos α</div></article>
           <article class="panel formula-card"><span class="formula-category">ГЕОМЕТРИЯ · ОБЪЁМЫ</span><h2>Пространственные тела</h2><div class="formula">Vпрямоуг. параллелепипеда = abc</div><div class="formula">Vкуба = a³</div><div class="formula">Vпризмы = Sосн·h</div><div class="formula">Vцилиндра = πr²h</div><div class="formula">Vконуса = πr²h/3</div><div class="formula">Vшара = 4πr³/3</div></article>
           <article class="panel formula-card"><span class="formula-category">КООРДИНАТЫ</span><h2>Аналитическая геометрия</h2><div class="formula">d = √((x₂−x₁)²+(y₂−y₁)²)</div><div class="formula">M = ((x₁+x₂)/2; (y₁+y₂)/2)</div><div class="formula">k = (y₂−y₁)/(x₂−x₁)</div></article>
           <article class="panel formula-card"><span class="formula-category">ВЕРОЯТНОСТЬ И КОМБИНАТОРИКА</span><h2>Основные формулы</h2><div class="formula">P(A)=m/n</div><div class="formula">n! = 1·2·…·n</div><div class="formula">Aₙᵏ = n!/(n−k)!</div><div class="formula">Cₙᵏ = n!/(k!(n−k)!)</div></article>
@@ -215,7 +218,7 @@
       <button class="nav-tab" data-view="settings"><span class="nav-icon">⚙</span><span>Настройки</span></button>
     </nav>
 
-    <footer class="app-footer"><span>ORANGE MATH <b>v1.9.1</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
+    <footer class="app-footer"><span>IZIMAT <b>v2.0.0 RC1</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -223,7 +226,7 @@
     <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="about-title">
       <button id="close-about" class="modal-close" aria-label="Закрыть">×</button>
       <div class="brand-mark large"><span></span><span></span><span></span></div>
-      <p class="eyebrow">ВЕРСИЯ 1.9.1</p><h2 id="about-title">Orange Math</h2>
+      <p class="eyebrow">ВЕРСИЯ 2.0.0 RC1</p><h2 id="about-title">izimat</h2>
       <p>Школьный математический калькулятор для iPhone и iPad. Вычисления и решение задач выполняются прямо на устройстве. После первой загрузки приложение доступно офлайн.</p>
       <div class="about-list"><span>✓ Без регистрации</span><span>✓ Без внешних библиотек</span><span>✓ История хранится на устройстве</span><span>✓ Поддержка iOS и iPadOS</span></div>
       <p class="about-note">Это учебный инструмент. Численные корни нелинейных уравнений являются приближёнными и требуют проверки.</p>

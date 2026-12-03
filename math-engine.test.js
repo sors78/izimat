@@ -81,3 +81,34 @@ test('visual mathematical notation: roots, indexed roots, logarithms and supersc
   near(calculate('(2)⁴'), 16);
   near(calculate('(3)⁻²'), 1/9);
 });
+
+
+test('compound logarithmic expressions are evaluated inside powers', () => {
+  near(calculate('2^(5-log₂(8)+7)'), 512);
+  near(calculate('(3)^(lg(100)+ln(e))'), 27);
+});
+
+test('equations with a compound logarithmic exponent become polynomials', () => {
+  const r = solveEquation('x^(5-log₂(8)+7)=512');
+  assert.equal(r.kind, 'roots');
+  assert.equal(r.roots.length, 1);
+  near(r.roots[0], 2, 1e-6);
+  assert.equal(r.approximate, true);
+});
+
+test('polynomial expressions up to degree twelve are supported', () => {
+  const r = solveEquation('x^10 - 1024 = 0');
+  assert.equal(r.kind, 'roots');
+  assert.equal(r.roots.length, 2);
+  near(r.roots[0], -2, 1e-6);
+  near(r.roots[1], 2, 1e-6);
+});
+
+import { differentiate, evaluateDerivative, integrateDefinite } from './math-engine.js';
+test('symbolic derivatives and definite integration',()=>{
+  near(evaluateDerivative('x^3+2*x',2),14);
+  near(evaluateDerivative('sin(x)',0),1);
+  near(integrateDefinite('x^2',0,3),9,1e-7);
+  near(integrateDefinite('sin(x)',0,Math.PI),2,1e-7);
+  assert.ok(differentiate('x^2').type==='binary');
+});

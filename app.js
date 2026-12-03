@@ -1,5 +1,8 @@
-import { calculate, solveEquation, solveLinearSystem, formatNumber } from './math-engine.js';
+import { calculate, solveEquation, solveLinearSystem, formatNumber, differentiate, integrateDefinite, evaluateDerivative } from './math-engine.js';
+import { triangle as solveTriangleGeometry, coordinateGeometry, vectorGeometry, solidGeometry } from './geometry-engine.js';
 
+const advancedMath = { differentiate, integrateDefinite, evaluateDerivative };
+const advancedGeometry = { solveTriangleGeometry, coordinateGeometry, vectorGeometry, solidGeometry };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const HISTORY_KEY = 'orange-math-history-v1';
@@ -40,6 +43,7 @@ const toSuperscript = value => String(value).replace(/[0-9-]/g, c => ({'0':'⁰'
 const TEMPLATE_DEFS = {
   square: { title: 'Квадрат числа', fields: [{ key: 'base', label: 'Основание' }], build: v => `(${v.base})²` },
   power: { title: 'Степень', fields: [{ key: 'base', label: 'Основание' }, { key: 'power', label: 'Показатель' }], build: v => `(${v.base})${toSuperscript(v.power)}` },
+  powerExpression: { title: 'Степень с выражением', fields: [{ key: 'base', label: 'Основание (число или x)' }, { key: 'power', label: 'Показатель (можно использовать логарифмы и действия)' }], build: v => `(${v.base})^(${v.power})` },
   exponent: { title: 'Показатель степени', fields: [{ key: 'power', label: 'Показатель' }], build: v => toSuperscript(v.power) },
   sqrt: { title: 'Квадратный корень', fields: [{ key: 'radicand', label: 'Подкоренное число' }], build: v => `√(${v.radicand})` },
   root: { title: 'Корень n-й степени', fields: [{ key: 'degree', label: 'Степень корня' }, { key: 'radicand', label: 'Подкоренное число' }], build: v => `${String(v.degree).replace(/0/g,"₀").replace(/1/g,"₁").replace(/2/g,"₂").replace(/3/g,"₃").replace(/4/g,"₄").replace(/5/g,"₅").replace(/6/g,"₆").replace(/7/g,"₇").replace(/8/g,"₈").replace(/9/g,"₉")}√(${v.radicand})` },
@@ -69,8 +73,19 @@ function renderTemplateBuilder() {
     slot.addEventListener('click', () => { state.activeSlot = field.key; renderTemplateBuilder(); });
     wrapper.append(caption, slot); slots.append(wrapper);
   });
+  if (state.template.type === 'powerExpression') {
+    const snippets = document.createElement('div'); snippets.className = 'template-actions';
+    const choices = state.activeSlot === 'power'
+      ? [['log₂(', 'log₂'], ['log₁₀(', 'log₁₀'], ['ln(', 'ln'], ['√(', '√']]
+      : state.activeSlot === 'base' ? [['x', 'x'], ['e', 'e'], ['pi', 'π']] : [];
+    choices.forEach(([token,label]) => {
+      const chip = document.createElement('button'); chip.type='button'; chip.className='template-cancel'; chip.textContent=label;
+      chip.addEventListener('click', () => { state.template.values[state.activeSlot] += token; renderTemplateBuilder(); }); snippets.append(chip);
+    });
+    if (choices.length) host.append(snippets);
+  }
   const help = document.createElement('p'); help.className = 'template-help';
-  help.textContent = state.activeSlot ? 'Выбрано поле. Вводите число или выражение цифровой клавиатурой.' : 'Нажмите на квадрат, чтобы выбрать поле для ввода.';
+  help.textContent = state.activeSlot ? 'Выбрано поле. Вводите число или выражение. Для логарифма используйте кнопки ниже; завершайте аргумент скобкой ).' : 'Нажмите на квадрат, чтобы выбрать поле для ввода.';
   const actions = document.createElement('div'); actions.className = 'template-actions';
   const insert = document.createElement('button'); insert.type = 'button'; insert.className = 'template-insert'; insert.textContent = 'Вставить в выражение';
   const complete = def.fields.every(field => String(state.template.values[field.key] || '').trim().length > 0);
@@ -100,6 +115,7 @@ function typeIntoActiveSlot(key) {
   if (key === 'AC') state.template.values[state.activeSlot] = '';
   else if (key === 'BACKSPACE') state.template.values[state.activeSlot] = current.slice(0, -1);
   else if (/^[0-9.+*/^()%\-]$/.test(key)) state.template.values[state.activeSlot] = current + key;
+  else if (['log₂(','log₁₀(','lg(','ln(','√(','sin(','cos(','tan(',';'].includes(key)) state.template.values[state.activeSlot] = current + key;
   else return false;
   renderTemplateBuilder();
   return true;
@@ -350,15 +366,15 @@ const geoProblemDefs={
  cylinder:{targets:{volume:'Объём',area:'Полная площадь поверхности',lateral:'Боковая площадь'},fields:{volume:[['r','Радиус r',3],['h','Высота h',5]],area:[['r','Радиус r',3],['h','Высота h',5]],lateral:[['r','Радиус r',3],['h','Высота h',5]]}},
  cone:{targets:{volume:'Объём',area:'Полная площадь поверхности',lateral:'Боковая площадь'},fields:{volume:[['r','Радиус r',3],['h','Высота h',4]],area:[['r','Радиус r',3],['l','Образующая l',5]],lateral:[['r','Радиус r',3],['l','Образующая l',5]]}},
  sphere:{targets:{volume:'Объём шара',area:'Площадь сферы'},fields:{volume:[['r','Радиус r',3]],area:[['r','Радиус r',3]]}},
- prism:{targets:{volume:'Объём прямой призмы'},fields:{volume:[['base','Площадь основания',12],['h','Высота призмы',5]]}},
- pyramid:{targets:{volume:'Объём пирамиды'},fields:{volume:[['base','Площадь основания',12],['h','Высота пирамиды',5]]}}
+ prism:{targets:{volume:'Объём прямой призмы',lateral:'Боковая поверхность',area:'Полная поверхность'},fields:{volume:[['base','Площадь основания',12],['h','Высота призмы',5]],lateral:[['perimeter','Периметр основания',14],['h','Высота призмы',5]],area:[['base','Площадь основания',12],['perimeter','Периметр основания',14],['h','Высота призмы',5]]}},
+ pyramid:{targets:{volume:'Объём правильной пирамиды',lateral:'Боковая поверхность',area:'Полная поверхность'},fields:{volume:[['base','Площадь основания',12],['h','Высота пирамиды',5]],lateral:[['perimeter','Периметр основания',14],['l','Апофема боковой грани',5]],area:[['base','Площадь основания',12],['perimeter','Периметр основания',14],['l','Апофема боковой грани',5]]}}
 };
 function geoProblemFields(){const type=$('#geo-problem-shape').value,def=geoProblemDefs[type],target=$('#geo-problem-find'),old=target.value;target.replaceChildren();Object.entries(def.targets).forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;target.append(o);});if(def.targets[old])target.value=old;renderGeoProblemInputs();$('#geo-problem-result').replaceChildren();}
 function renderGeoProblemInputs(){const type=$('#geo-problem-shape').value,key=$('#geo-problem-find').value,host=$('#geo-problem-inputs');host.replaceChildren();(geoProblemDefs[type].fields[key]||[]).forEach(([id,label,value])=>{const l=document.createElement('label');l.className='geo-param';l.textContent=label;const input=document.createElement('input');input.type='number';input.id='geo-known-'+id;input.step='any';input.value=value;l.append(input);host.append(l);});}
-function solveGeoProblem(){const type=$('#geo-problem-shape').value,key=$('#geo-problem-find').value,inputs={};(geoProblemDefs[type].fields[key]||[]).forEach(([id])=>inputs[id]=Number($('#geo-known-'+id).value));if(Object.values(inputs).some(v=>!Number.isFinite(v)||v<=0)){showToast('Введите корректные положительные значения');return;}let answer,formula,substitution,steps=[];const f=n=>Number(n.toFixed(6));const {a,b,c,d,h,r,l,n,angle,base,d1,d2,area}=inputs;
+function solveGeoProblem(){const type=$('#geo-problem-shape').value,key=$('#geo-problem-find').value,inputs={};(geoProblemDefs[type].fields[key]||[]).forEach(([id])=>inputs[id]=Number($('#geo-known-'+id).value));if(Object.values(inputs).some(v=>!Number.isFinite(v)||v<=0)){showToast('Введите корректные положительные значения');return;}let answer,formula,substitution,steps=[];const f=n=>Number(n.toFixed(6));const {a,b,c,d,h,r,l,n,angle,base,d1,d2,area,perimeter}=inputs;
 const set=(v,fo,s,st)=>{answer=v;formula=fo;substitution=s;steps=st;};
 if(type==='right-triangle'){if(key==='c'){set(Math.hypot(a,b),'c = √(a² + b²)',`c = √(${a}² + ${b}²)`,['Применяем теорему Пифагора.']);}else if(key==='a'||key==='b'){const leg=key==='a'?'b':'a';if(c<=inputs[leg])return showToast('Гипотенуза должна быть больше катета');set(Math.sqrt(c*c-inputs[leg]**2),`${key} = √(c² − ${leg}²)`,`${key} = √(${c}² − ${inputs[leg]}²)`,['Выражаем катет из теоремы Пифагора.']);}else if(key==='area')set(a*b/2,'S = ab / 2',`S = ${a} · ${b} / 2`,['Площадь равна половине произведения катетов.']);else set(a+b+Math.hypot(a,b),'P = a + b + √(a²+b²)',`P = ${a} + ${b} + √(${a}²+${b}²)`,['Находим гипотенузу.','Складываем стороны.']);}
-else if(type==='triangle'){if(key==='height')set(2*area/a,'hₐ = 2S/a',`hₐ = 2·${area}/${a}`,['Используем формулу площади треугольника.']);else if(key==='perimeter')set(a+b+c,'P = a+b+c',`P = ${a}+${b}+${c}`,['Периметр — сумма сторон.']);else{if(a+b<=c||a+c<=b||b+c<=a)return showToast('Нарушено неравенство треугольника');const q=(a+b+c)/2;set(Math.sqrt(q*(q-a)*(q-b)*(q-c)),'S = √(p(p−a)(p−b)(p−c))',`p=(${a}+${b}+${c})/2=${f(q)}; S=√(${f(q*(q-a)*(q-b)*(q-c))})`,['Находим полупериметр.','Применяем формулу Герона.']);}}
+else if(type==='triangle'){if(key==='height')set(2*area/a,'hₐ = 2S/a',`hₐ = 2·${area}/${a}`,['Используем формулу площади треугольника.']);else if(key==='perimeter')set(a+b+c,'P = a+b+c',`P = ${a}+${b}+${c}`,['Периметр — сумма сторон.']);else{if(a+b<=c||a+c<=b||b+c<=a)return showToast('Нарушено неравенство треугольника');const q=(a+b+c)/2;set(solveTriangleGeometry({a,b,c}).area,'S = √(p(p−a)(p−b)(p−c))',`p=(${a}+${b}+${c})/2=${f(q)}; S=√(${f(q*(q-a)*(q-b)*(q-c))})`,['Находим полупериметр.','Применяем формулу Герона.']);}}
 else if(type==='rectangle'){if(key==='area')set(a*b,'S = ab',`S=${a}·${b}`,['Площадь — произведение сторон.']);else if(key==='perimeter')set(2*(a+b),'P=2(a+b)',`P=2(${a}+${b})`,['Сумму смежных сторон умножаем на два.']);else set(Math.hypot(a,b),'d=√(a²+b²)',`d=√(${a}²+${b}²)`,['Теорема Пифагора.']);}
 else if(type==='square'){if(key==='area')set(a*a,'S=a²',`S=${a}²`,['Возводим сторону в квадрат.']);else if(key==='perimeter')set(4*a,'P=4a',`P=4·${a}`,['У квадрата четыре равные стороны.']);else set(a*Math.sqrt(2),'d=a√2',`d=${a}√2`,['Теорема Пифагора.']);}
 else if(type==='circle'){if(key==='area')set(Math.PI*r*r,'S=πr²',`S=π·${r}²`,['Площадь круга.']);else if(key==='circumference')set(2*Math.PI*r,'C=2πr',`C=2π·${r}`,['Длина окружности.']);else set(2*r,'d=2r',`d=2·${r}`,['Диаметр равен двум радиусам.']);}
@@ -375,8 +391,8 @@ else if(type==='cuboid'){if(key==='volume')set(a*b*c,'V=abc',`V=${a}·${b}·${c}
 else if(type==='cylinder'){if(key==='volume')set(Math.PI*r*r*h,'V=πr²h',`V=π·${r}²·${h}`,['Площадь основания умножаем на высоту.']);else if(key==='lateral')set(2*Math.PI*r*h,'Sбок=2πrh',`Sбок=2π·${r}·${h}`,['Длина окружности основания на высоту.']);else set(2*Math.PI*r*(r+h),'S=2πr(r+h)',`S=2π·${r}·(${r}+${h})`,['Складываем площади двух оснований и боковой поверхности.']);}
 else if(type==='cone'){if(key==='volume')set(Math.PI*r*r*h/3,'V=πr²h/3',`V=π·${r}²·${h}/3`,['Объём конуса — треть произведения площади основания на высоту.']);else if(key==='lateral')set(Math.PI*r*l,'Sбок=πrl',`Sбок=π·${r}·${l}`,['Площадь боковой поверхности конуса.']);else set(Math.PI*r*(r+l),'S=πr(r+l)',`S=π·${r}·(${r}+${l})`,['Складываем площадь основания и боковую поверхность.']);}
 else if(type==='sphere'){if(key==='volume')set(4*Math.PI*r**3/3,'V=4πr³/3',`V=4π·${r}³/3`,['Формула объёма шара.']);else set(4*Math.PI*r*r,'S=4πr²',`S=4π·${r}²`,['Площадь сферы.']);}
-else if(type==='prism')set(base*h,'V=Sосн·h',`V=${base}·${h}`,['Объём призмы равен площади основания на высоту.']);
-else if(type==='pyramid')set(base*h/3,'V=Sосн·h/3',`V=${base}·${h}/3`,['Объём пирамиды — треть произведения площади основания на высоту.']);
+else if(type==='prism'){if(key==='volume')set(base*h,'V=Sосн·h',`V=${base}·${h}`,['Объём прямой призмы равен площади основания, умноженной на высоту.']);else if(key==='lateral')set(perimeter*h,'Sбок=Pосн·h',`Sбок=${perimeter}·${h}`,['Для прямой призмы боковая поверхность равна периметру основания, умноженному на высоту.']);else set(2*base+perimeter*h,'Sполн=2Sосн+Pосн·h',`Sполн=2·${base}+${perimeter}·${h}`,['К боковой поверхности прибавляем площади двух оснований.']);}
+else if(type==='pyramid'){if(key==='volume')set(base*h/3,'V=Sосн·h/3',`V=${base}·${h}/3`,['Объём пирамиды — треть произведения площади основания на высоту.']);else if(key==='lateral')set(perimeter*l/2,'Sбок=Pосн·l/2',`Sбок=${perimeter}·${l}/2`,['Для правильной пирамиды боковая поверхность равна половине произведения периметра основания на апофему.']);else set(base+perimeter*l/2,'Sполн=Sосн+Pосн·l/2',`Sполн=${base}+${perimeter}·${l}/2`,['Складываем площадь основания и боковую поверхность правильной пирамиды.']);}
 if(!Number.isFinite(answer))return showToast('Не удалось получить корректный результат');const result=$('#geo-problem-result');result.replaceChildren();const heading=document.createElement('h3');heading.textContent='Решение';result.append(heading);steps.forEach((t,i)=>{const p=document.createElement('p');p.textContent=`${i+1}. ${t}`;result.append(p);});const fm=document.createElement('div');fm.className='geo-solution-formula';fm.textContent='Формула: '+formula;result.append(fm);const sub=document.createElement('p');sub.textContent='Подстановка: '+substitution;result.append(sub);const ans=document.createElement('strong');ans.className='geo-solution-answer';ans.textContent=`Ответ: ${f(answer)}${['volume'].includes(key)?' куб. ед.':key==='area'?' кв. ед.':' ед.'}`;result.append(ans);}
 $('#geo-problem-shape').addEventListener('change',geoProblemFields);$('#geo-problem-find').addEventListener('change',renderGeoProblemInputs);$('#geo-problem-solve').addEventListener('click',solveGeoProblem);geoProblemFields();
 

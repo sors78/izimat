@@ -1,4 +1,4 @@
-/* ORANGE MATH — self-contained school-level math engine.
+/* IZIMAT — self-contained school-level math engine.
  * No eval(), Function(), network requests, or runtime dependencies.
  */
 
@@ -210,7 +210,7 @@ function trimPoly(p) {
 }
 function addPoly(a,b,scale=1) { const r = Array(Math.max(a.length,b.length)).fill(0); for(let i=0;i<r.length;i++) r[i]=(a[i]||0)+scale*(b[i]||0); return trimPoly(r); }
 function mulPoly(a,b) {
-  if (a.length + b.length - 2 > 4) throw new Error('Пока поддерживаются многочлены не выше четвёртой степени');
+  if (a.length + b.length - 2 > 12) throw new Error('Для точного алгебраического преобразования поддерживаются многочлены не выше 12-й степени');
   const r = Array(a.length+b.length-1).fill(0);
   a.forEach((v,i)=>b.forEach((w,j)=>r[i+j]+=v*w)); return trimPoly(r);
 }
@@ -225,7 +225,14 @@ export function toPolynomial(node) {
       case '-': return addPoly(a,b,-1);
       case '*': return mulPoly(a,b);
       case '/': if(b.length!==1 || Math.abs(b[0])<EPS) throw new Error('В многочлене можно делить только на ненулевую константу'); return a.map(v=>v/b[0]);
-      case '^': if(b.length!==1 || !Number.isInteger(b[0]) || b[0]<0 || b[0]>4) throw new Error('Степень многочлена должна быть целым числом от 0 до 4'); { let r=[1]; for(let i=0;i<b[0];i++) r=mulPoly(r,a); return r; }
+      case '^': {
+        // Показатель может быть не просто цифрой, а выражением с константами,
+        // логарифмами и скобками: x^(5-log₂(8)+7) -> x^9.
+        const exponent = constValue(node.right);
+        if (exponent === null || !Number.isInteger(exponent) || exponent < 0 || exponent > 12)
+          throw new Error('Для многочлена показатель должен быть целым числом от 0 до 12');
+        let r=[1]; for(let i=0;i<exponent;i++) r=mulPoly(r,a); return r;
+      }
       default: throw new Error('Остаток от деления не входит в алгебраический многочлен');
     }
   }
@@ -366,7 +373,7 @@ export function solveEquation(source, options = {}) {
     if(transformNote) steps.unshift(transformNote);
     if(degree===1) steps.push(`${formatNumber(poly[1])}x ${poly[0]>=0?'+':''}${formatNumber(poly[0])} = 0. Выражаем x: x = ${formatNumber(-poly[0])} / ${formatNumber(poly[1])}.`);
     if(degree===2) steps.push(`Находим дискриминант: D = b² − 4ac = ${formatNumber(result.discriminant)}.` , result.discriminant<0?'Так как D < 0, действительных корней нет.':result.discriminant===0?'Так как D = 0, один корень: x = −b / (2a).':'Так как D > 0, используем формулу x = (−b ± √D) / (2a).');
-    if(degree>2) steps.push(`Степень многочлена: ${degree}. Корни ищутся численно методом изоляции интервалов и бисекции; результат округляется до точности вычислений.`);
+    if(degree>2) steps.push(`Степень многочлена: ${degree}. Для многочленов выше второй степени действительные корни находятся численно: изолируем интервалы с помощью производных и уточняем корни методом бисекции. Результат приближённый.`);
     return { kind:result.roots.length?'roots':'none', roots:result.roots.map(x=>Math.abs(x)<1e-12?0:x), degree, steps, approximate:degree>2, discriminant:result.discriminant };
   }
   const f=(x)=>evaluateAst(left,{x},options)-evaluateAst(right,{x},options);
@@ -443,3 +450,18 @@ function formatPolynomial(p) {
     return `${idx===0?(c<0?'−':''):(c<0?' − ':' + ')}${term}`;
   }).join('') || '0';
 }
+
+// Calculus helpers. Derivatives are symbolic ASTs; definite integrals use adaptive Simpson quadrature.
+export function differentiate(source, variable='x') {
+  const ast=typeof source==='string'?parseExpression(source):source;
+  const d=n=>{
+    if(n.type==='number')return {type:'number',value:0};
+    if(n.type==='variable')return {type:'number',value:n.name===variable?1:0};
+    if(n.type==='unary')return {type:'unary',op:n.op,value:d(n.value)};
+    if(n.type==='binary'){const u=n.left,v=n.right,du=d(u),dv=d(v),bin=(op,left,right)=>({type:'binary',op,left,right}),mul=(x,y)=>bin('*',x,y),add=(x,y)=>bin('+',x,y),sub=(x,y)=>bin('-',x,y),num=x=>({type:'number',value:x});switch(n.op){case'+':return add(du,dv);case'-':return sub(du,dv);case'*':return add(mul(du,v),mul(u,dv));case'/':return bin('/',sub(mul(du,v),mul(u,dv)),bin('^',v,num(2)));case'^':{if(v.type==='number')return mul(mul(v,bin('^',u,num(v.value-1))),du);if(u.type==='number')return mul(mul(n, {type:'number',value:Math.log(u.value)}),dv);return mul(n,add(mul(dv,{type:'call',name:'ln',args:[u]}),bin('/',mul(v,du),u)));}}}
+    if(n.type==='call'){const u=n.args[0],du=d(u),call=(name,args)=>({type:'call',name,args}),mul=(a,b)=>({type:'binary',op:'*',left:a,right:b}),div=(a,b)=>({type:'binary',op:'/',left:a,right:b}),neg=a=>({type:'unary',op:'-',value:a}),one={type:'number',value:1};switch(n.name){case'sin':return mul(call('cos',[u]),du);case'cos':return mul(neg(call('sin',[u])),du);case'tan':return div(du,{type:'binary',op:'^',left:call('cos',[u]),right:{type:'number',value:2}});case'ln':return div(du,u);case'lg':case'log':case'log10':return div(du,mul(u,{type:'number',value:Math.LN10}));case'exp':return mul(n,du);case'sqrt':return div(du,mul({type:'number',value:2},n));}}
+    throw Error('Символьная производная этой конструкции пока не поддерживается');
+  };return d(ast);
+}
+export function evaluateDerivative(source,x,options={}){return evaluateAst(differentiate(source),{x},options);}
+export function integrateDefinite(source,a,b,{tolerance=1e-9,maxDepth=20,angleMode='rad'}={}){if(!Number.isFinite(a)||!Number.isFinite(b))throw Error('Пределы интегрирования должны быть конечными');if(a===b)return 0;const sign=a<=b?1:-1;if(a>b)[a,b]=[b,a];const f=x=>evaluateAst(parseExpression(source),{x},{angleMode});const sim=(l,r,fl,fm,fr)=>(r-l)*(fl+4*fm+fr)/6;const recurse=(l,r,fl,fm,fr,whole,eps,depth)=>{const m=(l+r)/2,lm=(l+m)/2,rm=(m+r)/2,flm=f(lm),frm=f(rm),left=sim(l,m,fl,flm,fm),right=sim(m,r,fm,frm,fr),delta=left+right-whole;if(depth<=0||Math.abs(delta)<=15*eps)return left+right+delta/15;return recurse(l,m,fl,flm,fm,left,eps/2,depth-1)+recurse(m,r,fm,frm,fr,right,eps/2,depth-1);};const fa=f(a),fb=f(b),m=(a+b)/2,fm=f(m);return sign*recurse(a,b,fa,fm,fb,sim(a,b,fa,fm,fb),tolerance,maxDepth);}

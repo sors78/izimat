@@ -1,7 +1,7 @@
 {
-  "name": "orange-math-pwa",
-  "version": "1.9.1",
+  "name": "izimat-pwa",
+  "version": "2.0.0-rc1",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test math-engine.test.js" }
+  "scripts": { "test": "node --test *.test.js" }
 }
