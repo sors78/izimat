@@ -5,16 +5,26 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 export class Geometry3DRenderer {
-  constructor(host,{onSelect=()=>{},onMoveEnd=()=>{}}={}) {
+  constructor(host,{onSelect=()=>{},onMoveEnd=()=>{},onError=()=>{}}={}) {
     if(!host)throw new TypeError('3D host element is required');
-    this.host=host;this.onSelect=onSelect;this.onMoveEnd=onMoveEnd;this.activeConstructionId=null;this.constructionMeshes=new Map();this.objects=[];this.solidRoot=new THREE.Group();this.scene=new THREE.Scene();
+    this.host=host;this.onSelect=onSelect;this.onMoveEnd=onMoveEnd;this.onError=onError;this.disposed=false;this.frameId=null;this.activeConstructionId=null;this.constructionMeshes=new Map();this.objects=[];this.solidRoot=new THREE.Group();this.scene=new THREE.Scene();
     this.scene.background=null;this.camera=new THREE.PerspectiveCamera(42,1,0.01,1000);this.camera.up.set(0,0,1);this.camera.position.set(6,-8,6);
-    this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+    try {
+      this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+    } catch(error) {
+      const unavailable=new Error('WebGL недоступен или не удалось создать графический контекст. Проверьте поддержку аппаратного ускорения и обновите браузер.');
+      unavailable.cause=error;
+      throw unavailable;
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));this.renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight));
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.domElement.setAttribute('aria-label','Интерактивная трёхмерная модель');
     this.renderer.domElement.style.width='100%';this.renderer.domElement.style.height='100%';this.renderer.domElement.style.display='block';
     host.replaceChildren(this.renderer.domElement);
-    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=false;this.controls.target.set(0,0,0);
+    this.controls=new OrbitControls(this.camera,this.renderer.domElement);
+    this.controls.enableDamping=true;this.controls.dampingFactor=.08;this.controls.enablePan=true;
+    this.controls.screenSpacePanning=false;this.controls.minDistance=.35;this.controls.maxDistance=250;
+    this.controls.rotateSpeed=.72;this.controls.zoomSpeed=.9;this.controls.panSpeed=.8;this.controls.target.set(0,0,0);
+    this.controls.addEventListener('change',()=>this._scheduleRender());
     this.scene.add(new THREE.HemisphereLight(0xffffff,0x444455,2.1));
     const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(5,-6,9);this.scene.add(key);
     const fill=new THREE.DirectionalLight(0xffffff,0.85);fill.position.set(-5,4,3);this.scene.add(fill);
@@ -24,10 +34,35 @@ export class Geometry3DRenderer {
     this.transform=new TransformControls(this.camera,this.renderer.domElement);this.scene.add(this.transform.getHelper());
     this.transform.addEventListener('dragging-changed',e=>{this.controls.enabled=!e.value;});
     this.transform.addEventListener('mouseUp',()=>{const object=this.transform.object;if(object?.userData?.constructionId){const p=object.position;this.onMoveEnd(object.userData.constructionId,{x:p.x,y:p.y,z:p.z});this.activeConstructionId=null;}});
-    this.renderer.domElement.addEventListener('pointerup',e=>this._pick(e));
+    this.pointerUpHandler=e=>this._pick(e);
+    this.renderer.domElement.addEventListener('pointerup',this.pointerUpHandler);
+    this.contextLostHandler=event=>{event.preventDefault();this.onError(new Error('WebGL-контекст потерян. Перезагрузите раздел 3D-сцены.'));};
+    this.renderer.domElement.addEventListener('webglcontextlost',this.contextLostHandler,false);
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.render();
   }
-  _remove(node){if(!node)return;node.traverse?.(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose?.();});this.scene.remove(node);}
+  _scheduleRender(){
+    if(this.disposed||this.frameId!==null)return;
+    this.frameId=requestAnimationFrame(()=>this._animate());
+  }
+  _animate(){
+    this.frameId=null;if(this.disposed)return;
+    const moving=this.controls.update();this.render();
+    if(moving)this._scheduleRender();
+  }
+  _disposeMaterial(material){
+    if(!material)return;
+    for(const value of Object.values(material))if(value?.isTexture)value.dispose();
+    material.dispose?.();
+  }
+  _remove(node){
+    if(!node)return;
+    node.traverse?.(object=>{
+      object.geometry?.dispose?.();
+      if(Array.isArray(object.material))object.material.forEach(material=>this._disposeMaterial(material));
+      else this._disposeMaterial(object.material);
+    });
+    this.scene.remove(node);
+  }
   clearSolid(){if(this.selectedOverlay)this._remove(this.selectedOverlay);this.selectedOverlay=null;this.transform.detach();this.solidMesh=null;this.solidEdges=null;this.solidVertices=null;this.solidLabels=null;for(const child of [...this.solidRoot.children])this._remove(child);this.solidRoot.clear();this.objects=[];}
   _meshFromPolyhedron(model){
     const positions=[];for(const face of model.faces||[]){
@@ -119,13 +154,27 @@ export class Geometry3DRenderer {
   }
   clearSection(){if(this.sectionObject){this._remove(this.sectionObject);this.sectionObject=null;}}
   setCamera(mode){
-    const d=8;const positions={front:[0,-d,0],back:[0,d,0],top:[0,0,d],side:[d,0,0],isometric:[d,-d,d*.8]};
-    const p=positions[mode]||positions.isometric;this.camera.position.set(...p);this.camera.up.set(0,0,1);this.camera.lookAt(0,0,0);this.controls.target.set(0,0,0);this.controls.update();this.render();
+    const distance=Math.max(4,this.camera.position.distanceTo(this.controls.target));
+    const positions={front:[0,-distance,0],back:[0,distance,0],top:[0,0,distance],side:[distance,0,0],isometric:[distance,-distance,distance*.8]};
+    const offset=positions[mode]||positions.isometric;
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(...offset));
+    this.camera.up.set(0,0,1);
+    if(mode==='top')this.camera.up.set(0,1,0);
+    this.camera.lookAt(this.controls.target);this.controls.update();this.render();
   }
   fitCamera(){
-    if(!this.model)return;const pts=this.model.vertices||[];if(!pts.length)return;
-    const max=Math.max(2,...pts.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))))*2.7;
-    this.camera.position.set(max,-max,max*.8);this.camera.lookAt(0,0,0);this.controls.target.set(0,0,0);this.controls.update();this.render();
+    if(!this.model)return;
+    const bounds=new THREE.Box3().setFromObject(this.solidRoot);
+    if(bounds.isEmpty())return;
+    const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+    const radius=Math.max(sphere.radius,.05),halfFov=THREE.MathUtils.degToRad(this.camera.fov/2);
+    const distance=radius/Math.sin(halfFov)*1.2;
+    const direction=new THREE.Vector3(1,-1,.8).normalize();
+    this.controls.target.copy(sphere.center);
+    this.camera.position.copy(sphere.center).addScaledVector(direction,distance);
+    this.camera.near=Math.max(.001,radius/1000);this.camera.far=Math.max(100,distance+radius*12);
+    this.camera.updateProjectionMatrix();this.camera.up.set(0,0,1);this.camera.lookAt(sphere.center);
+    this.controls.update();this.render();
   }
   getState(){return {camera:{position:this.camera.position.toArray(),up:this.camera.up.toArray(),target:this.controls.target.toArray(),zoom:this.camera.zoom},renderMode:this.renderMode};}
   setState(state={}){if(state.camera){const c=state.camera;if(Array.isArray(c.position)&&c.position.length===3)this.camera.position.fromArray(c.position);if(Array.isArray(c.up)&&c.up.length===3)this.camera.up.fromArray(c.up);if(Array.isArray(c.target)&&c.target.length===3)this.controls.target.fromArray(c.target);if(Number.isFinite(c.zoom)){this.camera.zoom=c.zoom;this.camera.updateProjectionMatrix();}this.controls.update();}if(state.renderMode)this.setRenderMode(state.renderMode);this.render();}
@@ -141,7 +190,30 @@ export class Geometry3DRenderer {
       this.onSelect({kind,faceIndex:hit.faceIndex??null,point:{x:hit.point.x,y:hit.point.y,z:hit.point.z}});}
   }
   clearSelection(){if(this.selectedOverlay){this._remove(this.selectedOverlay);this.selectedOverlay=null;}}
-  resize(){if(!this.host.isConnected)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);this.render();}
-  render(){if(!this.renderer)return;this.renderer.render(this.scene,this.camera);}
-  dispose(){this.resizeObserver?.disconnect();this.transform?.detach();this.controls?.dispose();this.renderer?.dispose();this.clearSolid();this.clearPlane();this.host.replaceChildren();}
+  resize(){if(this.disposed||!this.host.isConnected)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);this.render();}
+  render(){if(!this.renderer||this.disposed)return;this.renderer.render(this.scene,this.camera);}
+  dispose(){
+    if(this.disposed)return;
+    this.disposed=true;
+    if(this.frameId!==null)cancelAnimationFrame(this.frameId);
+    this.frameId=null;this.resizeObserver?.disconnect();
+    this.renderer?.domElement.removeEventListener('pointerup',this.pointerUpHandler);
+    this.renderer?.domElement.removeEventListener('webglcontextlost',this.contextLostHandler,false);
+    this.transform?.detach();this.transform?.dispose?.();this.controls?.dispose();
+    this.clearSolid();this.clearPlane();this.clearPlaneIntersection();this.clearSection();
+    for(const child of [...this.constructionRoot.children])this._remove(child);
+    this.constructionRoot.clear();this.constructionMeshes.clear();
+    const geometries=new Set(),materials=new Set();
+    this.scene.traverse(object=>{
+      if(object.geometry)geometries.add(object.geometry);
+      if(Array.isArray(object.material))object.material.forEach(material=>materials.add(material));
+      else if(object.material)materials.add(object.material);
+    });
+    geometries.forEach(geometry=>geometry.dispose());
+    materials.forEach(material=>this._disposeMaterial(material));
+    this.renderer?.dispose();this.renderer?.forceContextLoss?.();
+    this.renderer?.domElement.remove();
+    this.host.replaceChildren();
+    this.renderer=null;
+  }
 }

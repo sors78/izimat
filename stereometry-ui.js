@@ -146,7 +146,13 @@ export function mountStereometry(host) {
   }
   try{
     renderer=new Geometry3DRenderer($('#stereo-canvas'),{onSelect:item=>$('#stereo-selection').textContent='Выбран элемент: '+item.kind+(item.constructionId?' #'+item.constructionId:item.faceIndex===null?'':' №'+(item.faceIndex+1))+' · ('+[item.point.x,item.point.y,item.point.z].map(format).join('; ')+')',onMoveEnd:(id,position)=>{workspace.updatePoint(id,position);renderWorkspace();status('Точка и зависимые построения обновлены.');}});
-  }catch(error){$('#stereo-canvas').textContent='Не удалось создать WebGL-сцену: '+error.message;status('Проверьте поддержку WebGL в браузере.');}
+  }catch(error){
+    const canvas=$('#stereo-canvas');
+    canvas.replaceChildren(el('div','stereo-webgl-error','3D-сцена недоступна. '+error.message+' Остальные инструменты IZIMAT продолжают работать.'));
+    canvas.setAttribute('role','status');
+    $('[data-camera],[data-render-mode],#stereo-export-png,#stereo-export-pdf').forEach(button=>{button.disabled=true;});
+    status('Не удалось запустить 3D-сцену. Проверьте поддержку WebGL в браузере.');
+  }
   SOLID_CATALOG.forEach(item=>{const option=el('option','',item.name);option.value=item.id;$('#stereo-solid').append(option);});
   $('#stereo-solid').addEventListener('change',renderParams);$('#stereo-build').addEventListener('click',buildModel);$('#stereo-params').addEventListener('change',buildModel);
   $$('[data-stereo-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.stereoTab)));
@@ -181,7 +187,7 @@ export function mountStereometry(host) {
   $('#stereo-export-json').addEventListener('click',async()=>{try{if(!model)buildModel();const id=currentProjectId||await saveProject({type:'stereometry',name:'Экспорт',solid:{type:model.type,parameters:model.parameters},workspace:workspace.serialize()});download('izimat-project.json',new Blob([await exportProject(id)],{type:'application/json'}));}catch(e){status(e.message);}});
   $('#stereo-import-json').addEventListener('click',()=>$('#stereo-import-file').click());
   $('#stereo-import-file').addEventListener('change',async e=>{try{const id=await importProject(await e.target.files[0].text());await openProject(id);await renderProjects();}catch(error){status(error.message);}});
-  $('#stereo-export-png').addEventListener('click',()=>{try{renderer.render();renderer.renderer.domElement.toBlob(blob=>{if(blob)download('izimat-3d.png',blob);});}catch(e){status(e.message);}});
+  $('#stereo-export-png').addEventListener('click',()=>{try{if(!renderer)throw new Error('3D-сцена недоступна.');renderer.render();renderer.renderer.domElement.toBlob(blob=>{if(blob)download('izimat-3d.png',blob);else status('Не удалось сформировать PNG.');});}catch(e){status(e.message);}});
   $('#stereo-export-pdf').addEventListener('click',()=>exportPdf().catch(e=>status(e.message)));
   renderParams();renderWorkspace();renderProjects().catch(e=>status(e.message));renderVectors();
   getSetting('stereo.view',null).then(state=>{if(state)renderer?.setState(state);}).catch(e=>status(e.message));
