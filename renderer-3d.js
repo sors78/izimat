@@ -19,7 +19,7 @@ export class Geometry3DRenderer {
     const fill=new THREE.DirectionalLight(0xffffff,0.85);fill.position.set(-5,4,3);this.scene.add(fill);
     const grid=new THREE.GridHelper(12,24,0x8c929d,0x555b65);grid.rotation.x=Math.PI/2;grid.position.z=-0.015;grid.material.transparent=true;grid.material.opacity=.35;this.scene.add(grid);
     const axes=new THREE.AxesHelper(3);axes.rotation.x=Math.PI/2;this.scene.add(axes);
-    this.scene.add(this.solidRoot);this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();
+    this.scene.add(this.solidRoot);this.planeObjects=new Map();this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();
     this.transform=new TransformControls(this.camera,this.renderer.domElement);this.scene.add(this.transform.getHelper());
     this.transform.addEventListener('dragging-changed',e=>{this.controls.enabled=!e.value;});
     this.renderer.domElement.addEventListener('pointerup',e=>this._pick(e));
@@ -52,14 +52,16 @@ export class Geometry3DRenderer {
     const group=model.kind==='polyhedron'?this._meshFromPolyhedron(model):this._meshFromCurved(model);
     this.solidRoot.add(group);this.fitCamera();this.render();
   }
-  setPlane(plane,{size=8,opacity=.19,color=0x5d9ee8}={}){
-    this._remove(this.planeObject);const n=new THREE.Vector3(plane.normal.x,plane.normal.y,plane.normal.z);
+  setPlane(plane,{id='default',size=8,opacity=.19,color=0x5d9ee8}={}){
+    if(this.planeObjects.has(id)){this._remove(this.planeObjects.get(id));this.planeObjects.delete(id);}const n=new THREE.Vector3(plane.normal.x,plane.normal.y,plane.normal.z);
     const geometry=new THREE.PlaneGeometry(size,size),material=new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false});
     const mesh=new THREE.Mesh(geometry,material);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);
     mesh.position.set(-plane.D*plane.normal.x,-plane.D*plane.normal.y,-plane.D*plane.normal.z);mesh.userData={kind:'plane'};
-    this.planeObject=mesh;this.scene.add(mesh);this.render();
+    this.planeObjects.set(id,mesh);if(id==='default')this.planeObject=mesh;this.scene.add(mesh);this.render();
   }
-  clearPlane(){if(this.planeObject){this._remove(this.planeObject);this.planeObject=null;}this.clearSection();this.render();}
+  clearPlane(id){if(id!==undefined){const node=this.planeObjects.get(id);if(node)this._remove(node);this.planeObjects.delete(id);if(id==='default')this.planeObject=null;}else{for(const node of this.planeObjects.values())this._remove(node);this.planeObjects.clear();this.planeObject=null;this.clearPlaneIntersection();}this.clearSection();this.render();}
+  setPlaneIntersection(result){this.clearPlaneIntersection();if(result?.relation==='intersecting'&&result.line){const p=result.line.point,d=result.line.direction,verts=[new THREE.Vector3(p.x-d.x*12,p.y-d.y*12,p.z-d.z*12),new THREE.Vector3(p.x+d.x*12,p.y+d.y*12,p.z+d.z*12)];this.planeIntersectionObject=new THREE.Line(new THREE.BufferGeometry().setFromPoints(verts),new THREE.LineBasicMaterial({color:0x24b58a,linewidth:3}));this.scene.add(this.planeIntersectionObject);}else if(result?.relation==='unique'&&result.point){const g=new THREE.SphereGeometry(.09,18,12),m=new THREE.MeshBasicMaterial({color:0x24b58a});this.planeIntersectionObject=new THREE.Mesh(g,m);this.planeIntersectionObject.position.set(result.point.x,result.point.y,result.point.z);this.scene.add(this.planeIntersectionObject);}this.render();}
+  clearPlaneIntersection(){if(this.planeIntersectionObject){this._remove(this.planeIntersectionObject);this.planeIntersectionObject=null;}}
   setSection(section){
     this.clearSection();if(!section)return;
     const points=section.vertices||[];
