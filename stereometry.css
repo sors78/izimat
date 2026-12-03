@@ -1,0 +1,53 @@
+
+/* IZIMAT 3.0 PRO — stereometry workspace */
+.stereo-workspace{display:flex;flex-direction:column;gap:14px;min-width:0}
+.stereo-topline{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.stereo-topline h2{margin:4px 0;font-size:clamp(22px,3vw,30px);letter-spacing:-.7px}
+.stereo-topline p{margin:0;color:var(--muted);font-size:12px}
+.stereo-project-actions,.stereo-tabs,.stereo-viewport-toolbar>div,.stereo-construction-actions{display:flex;gap:6px;flex-wrap:wrap}
+.stereo-btn,.stereo-primary,.stereo-tabs button,.stereo-viewport-toolbar button{border:1px solid var(--line);border-radius:8px;padding:8px 11px;background:var(--panel);color:var(--text);font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+.stereo-btn:hover,.stereo-tabs button:hover,.stereo-viewport-toolbar button:hover{border-color:var(--orange);color:var(--orange-2)}
+.stereo-primary{background:var(--orange);border-color:var(--orange);color:#17191d}
+.stereo-tabs{padding:5px;border:1px solid var(--line);border-radius:11px;background:var(--panel-2);overflow-x:auto;flex-wrap:nowrap}
+.stereo-tabs button{white-space:nowrap;border-color:transparent;background:transparent}
+.stereo-tabs button.active{background:var(--orange-dim);border-color:rgba(255,122,26,.35);color:var(--orange-2)}
+.stereo-layout{display:grid;grid-template-columns:minmax(210px,260px) minmax(0,1fr) minmax(180px,220px);gap:12px;align-items:stretch}
+.stereo-controls,.stereo-properties,.stereo-viewport-panel{min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:13px}
+.stereo-tool-panel h3,.stereo-properties h3{margin:0 0 12px;font-size:14px}
+.stereo-tool-panel[hidden]{display:none}
+.stereo-field{display:flex;flex-direction:column;gap:5px;margin:9px 0;color:var(--muted);font-size:10px;font-weight:650}
+.stereo-field input,.stereo-field select,.stereo-input-grid input,.stereo-input-grid select{width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;padding:8px;background:var(--panel-2);color:var(--text);font:inherit;font-size:12px}
+.stereo-params{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+.stereo-params .stereo-field{margin:5px 0}
+.stereo-help{color:var(--muted);font-size:10px;line-height:1.55}
+.stereo-input-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}
+.stereo-input-grid label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:10px}
+.stereo-input-grid input{padding:7px 5px}
+.stereo-vector-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stereo-result-block{margin-top:12px;padding:10px;border-radius:8px;background:var(--panel-2);color:var(--text);font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.stereo-result-block p{margin:5px 0}
+.stereo-formula{padding:8px;margin-bottom:8px;border-radius:7px;background:var(--panel-2);overflow-x:auto}
+.stereo-answer{display:block;color:var(--orange-2);margin-top:9px}
+.stereo-viewport-panel{display:flex;flex-direction:column;gap:9px;padding:10px}
+.stereo-viewport-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.stereo-viewport-toolbar>span,.stereo-subheading{font-size:9px;font-weight:850;letter-spacing:1.1px;color:var(--muted)}
+.stereo-viewport-toolbar button{padding:6px 8px;font-size:9px}
+.stereo-canvas{position:relative;width:100%;min-height:390px;height:clamp(390px,52vw,620px);border:1px solid var(--line);border-radius:9px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,rgba(255,122,26,.055),transparent 65%),var(--panel-2)}
+.stereo-canvas canvas{touch-action:pan-y}
+.stereo-loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px}
+.stereo-selection,.stereo-viewport-hint{font-size:10px;color:var(--muted);line-height:1.5}
+.stereo-metrics{display:flex;flex-direction:column;gap:6px}
+.stereo-metric{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:10px}
+.stereo-metric span{color:var(--muted)}
+.stereo-metric strong{font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+.stereo-subheading{margin:15px 0 7px}
+.stereo-topology,.stereo-recent-projects{font-size:10px;line-height:1.6;color:var(--muted)}
+.stereo-project-link{display:block;width:100%;border:0;border-bottom:1px solid var(--line);padding:7px 0;background:transparent;color:var(--text);text-align:left;font:inherit;font-size:10px;cursor:pointer}
+.stereo-object-row{padding:5px 0;border-bottom:1px solid var(--line);font-size:10px;overflow-wrap:anywhere}
+.stereo-project-row{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:6px 0;border-bottom:1px solid var(--line);font-size:10px}
+.stereo-project-row .stereo-btn{padding:4px 7px}
+.stereo-status{padding:9px 11px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:10px}
+.stereo-workspace .katex-display{margin:.5em 0;overflow-x:auto;overflow-y:hidden}
+@media(max-width:1050px){.stereo-layout{grid-template-columns:minmax(190px,240px) minmax(0,1fr)}.stereo-properties{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stereo-properties h3{grid-column:1/-1;margin-bottom:0}.stereo-subheading{margin-top:0}}
+@media(max-width:700px){.stereo-layout{grid-template-columns:1fr}.stereo-controls{order:2}.stereo-viewport-panel{order:1}.stereo-properties{order:3;display:block}.stereo-properties h3{margin-bottom:10px}.stereo-canvas{height:420px;min-height:360px}.stereo-topline{display:block}.stereo-project-actions{margin-top:12px}.stereo-viewport-toolbar{align-items:flex-start}.stereo-viewport-toolbar>div{max-width:100%}.stereo-viewport-toolbar button{font-size:9px}.stereo-tabs{margin-right:-2px}.stereo-workspace{padding-bottom:18px}}
+@media(max-width:390px){.stereo-canvas{height:350px;min-height:320px}.stereo-input-grid{gap:5px}.stereo-input-grid input{font-size:11px;padding:6px 3px}.stereo-project-actions .stereo-btn{padding:7px 8px}}
