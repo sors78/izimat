@@ -11,7 +11,7 @@ export class ConstructionWorkspace {
   addLine(a,b){const A=this.get(a),B=this.get(b);if(A?.kind!=='point'||B?.kind!=='point')throw new Error('Line points must exist');const direction=sub3(B.position,A.position);if(norm3(direction)<1e-10)throw new Error('Line points must be distinct');return this._add({kind:'line',parents:[a,b],point:A.position,direction:normalize3(direction)});}
   addVector(a,b){const A=this.get(a),B=this.get(b);if(A?.kind!=='point'||B?.kind!=='point')throw new Error('Vector endpoints must exist');return this._add({kind:'vector',parents:[a,b],origin:A.position,components:sub3(B.position,A.position)});}
   addMidpoint(a,b){const A=this.get(a),B=this.get(b);if(A?.kind!=='point'||B?.kind!=='point')throw new Error('Midpoint parents must be points');return this._add({kind:'derived-point',operation:'midpoint',parents:[a,b],position:midpoint3(A.position,B.position)});}
-  addPlane(pointId,normal){const p=this.get(pointId);if(p?.kind!=='point')throw new Error('Plane anchor must be a point');return this._add({kind:'plane',parents:[pointId],plane:planeFromPointNormal(p.position,normal)});}
+  addPlane(pointId,normal){const p=this.get(pointId);if(p?.kind!=='point')throw new Error('Plane anchor must be a point');return this._add({kind:'plane',parents:[pointId],normal:{...normal},plane:planeFromPointNormal(p.position,normal)});}
   addProjection(pointId,planeId){const p=this.get(pointId),pl=this.get(planeId);if(p?.kind!=='point'||pl?.kind!=='plane')throw new Error('Projection requires a point and a plane');return this._add({kind:'derived-point',operation:'projection',parents:[pointId,planeId],position:projectPointToPlane(p.position,pl.plane)});}
   updatePoint(id,position){const p=this.objects.find(o=>o.id===id);if(!p||p.kind!=='point')throw new Error('Only source points can be edited');this._checkpoint();p.position={x:Number(position.x),y:Number(position.y),z:Number(position.z)};this.recompute();return this.get(id);}
   recompute(){
@@ -21,6 +21,8 @@ export class ConstructionWorkspace {
     }
     for(const obj of this.objects){if(obj.kind==='segment'){const a=this.objects.find(p=>p.id===obj.parents[0]),b=this.objects.find(p=>p.id===obj.parents[1]);obj.length=norm3(sub3(a.position,b.position));}
       if(obj.kind==='line'){const a=this.objects.find(p=>p.id===obj.parents[0]),b=this.objects.find(p=>p.id===obj.parents[1]);obj.point=a.position;obj.direction=normalize3(sub3(b.position,a.position));}
+      if(obj.kind==='vector'){const a=this.objects.find(p=>p.id===obj.parents[0]),b=this.objects.find(p=>p.id===obj.parents[1]);obj.origin=a.position;obj.components=sub3(b.position,a.position);}
+      if(obj.kind==='plane'){const a=this.objects.find(p=>p.id===obj.parents[0]);obj.plane=planeFromPointNormal(a.position,obj.normal);}
     }
   }
   remove(id){if(!this.objects.some(o=>o.id===id))return false;this._checkpoint();const remove=new Set([id]);let changed=true;while(changed){changed=false;for(const o of this.objects)if(o.parents?.some(p=>remove.has(p))&&!remove.has(o.id)){remove.add(o.id);changed=true;}}this.objects=this.objects.filter(o=>!remove.has(o.id));return true;}
