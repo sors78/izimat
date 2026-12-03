@@ -1,0 +1,7 @@
+{
+  "name": "orange-math-pwa",
+  "version": "1.9.1",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test math-engine.test.js" }
+}

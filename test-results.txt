@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: basic arithmetic, precedence and implicit multiplication
+ok 1 - basic arithmetic, precedence and implicit multiplication
+  ---
+  duration_ms: 1.897693
+  type: 'test'
+  ...
+# Subtest: roots and logarithms
+ok 2 - roots and logarithms
+  ---
+  duration_ms: 0.84229
+  type: 'test'
+  ...
+# Subtest: trigonometry angle modes
+ok 3 - trigonometry angle modes
+  ---
+  duration_ms: 0.193084
+  type: 'test'
+  ...
+# Subtest: linear and quadratic equations are solved analytically
+ok 4 - linear and quadratic equations are solved analytically
+  ---
+  duration_ms: 1.033071
+  type: 'test'
+  ...
+# Subtest: biquadratic-like polynomial and repeated roots
+ok 5 - biquadratic-like polynomial and repeated roots
+  ---
+  duration_ms: 1.732331
+  type: 'test'
+  ...
+# Subtest: simple exponential and logarithmic equations transform to polynomial form
+ok 6 - simple exponential and logarithmic equations transform to polynomial form
+  ---
+  duration_ms: 0.46149
+  type: 'test'
+  ...
+# Subtest: numerical solver rejects tangent asymptotes and confines Newton search
+ok 7 - numerical solver rejects tangent asymptotes and confines Newton search
+  ---
+  duration_ms: 14.894765
+  type: 'test'
+  ...
+# Subtest: linear system 2x2
+ok 8 - linear system 2x2
+  ---
+  duration_ms: 0.553164
+  type: 'test'
+  ...
+# Subtest: guardrails for invalid syntax and division by zero
+ok 9 - guardrails for invalid syntax and division by zero
+  ---
+  duration_ms: 323.795393
+  type: 'test'
+  ...
+# Subtest: number formatting
+ok 10 - number formatting
+  ---
+  duration_ms: 0.660101
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 412.194735
