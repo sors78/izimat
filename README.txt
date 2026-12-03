@@ -33,7 +33,9 @@ ORANGE MATH PWA v1.2.0 — GITHUB READY
 ГЕОМЕТРИЯ — БЕТА (v1.7.0)
 Откройте вкладку «Геометрия». Доступны динамические построения фигур с расчётом площади и периметра, графики функций y=f(x), а также координатная плоскость с добавлением точек и измерением расстояния. Параметры фигур и масштаб графика можно менять на лету.
 
-v1.8.0 additions:
+v1.9.0 additions:
 - Coordinate plane has X/Y axes, arrowheads, tick marks and numeric labels.
 - Geometry task solver supports right triangles, triangles from three sides, rectangles, squares and circles. It displays formulas, substitutions, steps and answers.
 - The solver validates positive dimensions and triangle inequalities / hypotenuse constraints.
+
+Версия 1.9.0: расширена геометрическая решалка (плоские и пространственные фигуры), добавлена экранная клавиатура во всех режимах геометрии, увеличена и выделена кнопка удаления, улучшена математическая запись корней и логарифмов.

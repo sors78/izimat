@@ -764,3 +764,13 @@ body[data-theme="light"] .app-shell,body[data-theme="light"]{background:var(--bg
 @media(max-width:650px){.main-nav{grid-template-columns:repeat(6,minmax(76px,1fr))}}
 
 .geo-solution{display:grid;gap:9px;margin-top:12px;padding:13px;border:1px solid var(--border);border-radius:13px;background:var(--panel-soft)}.geo-solution h3{margin:0;font-size:16px}.geo-solution p{margin:0;color:var(--text);font-size:13px;line-height:1.5}.geo-solution-formula{padding:10px;border-radius:9px;background:var(--input-bg,var(--panel));font-weight:650;color:var(--accent,#ff8a28);overflow-wrap:anywhere}.geo-solution-answer{display:block;padding:11px;border-radius:10px;background:color-mix(in srgb,var(--accent,#ff8a28) 14%,transparent);font-size:16px;color:var(--text)}
+
+/* v1.9 geometry keypad and clearer delete control */
+#backspace{min-width:42px;min-height:36px;padding:5px 12px;border-radius:10px;background:color-mix(in srgb,#ef5350 18%,var(--panel));color:#ff7772;border:1px solid color-mix(in srgb,#ef5350 48%,transparent);font-size:21px;font-weight:800}
+#backspace:active{background:#ef5350;color:white}
+.geometry-keypad{padding:14px;margin-bottom:14px}
+.geo-key-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.geo-key-grid button{min-height:42px;border:1px solid var(--border);border-radius:10px;background:var(--panel-soft);color:var(--text);font:inherit;font-weight:650;font-size:16px;touch-action:manipulation}
+.geo-key-grid button[data-geo-key="⌫"],.geo-key-grid button[data-geo-key="AC"]{background:color-mix(in srgb,#ef5350 16%,var(--panel));color:#ff7772}
+.geometry-layout{grid-template-columns:minmax(260px,.78fr) minmax(0,1.5fr)}
+@media(max-width:850px){.geometry-keypad{order:2}.geometry-stage{order:0}}

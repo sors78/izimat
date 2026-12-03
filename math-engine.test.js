@@ -73,3 +73,11 @@ test('number formatting', () => {
   assert.equal(formatNumber(1.23e-12),'1.23e-12');
   assert.equal(formatNumber(1.2e16),'1.2e16');
 });
+
+test('visual mathematical notation: roots, indexed roots, logarithms and superscripts', () => {
+  near(calculate('√(25)'), 5);
+  near(calculate('³√(27)'), 3);
+  near(calculate('log₂(8)'), 3);
+  near(calculate('(2)⁴'), 16);
+  near(calculate('(3)⁻²'), 1/9);
+});
