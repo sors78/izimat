@@ -680,22 +680,64 @@ body[data-theme="light"] .app-shell,body[data-theme="light"]{background:var(--bg
 }
 #view-calc > #fn-panel[hidden] { display: none !important; }
 
-
-/* 1.6.1 hotfix — independent scrolling for the side Fn panel only */
+/* Orange Math 1.6.2 — compact side Fn tab; its content never sizes the calculator rows */
 @media (min-width: 651px) {
   .app-shell.fn-layout-side #view-calc.active {
-    height: calc(100svh - 150px);
-    min-height: 0;
-    overflow: hidden;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 248px !important;
+    grid-template-rows: auto auto auto !important;
+    grid-template-areas:
+      "display functions"
+      "keypad functions"
+      "history history" !important;
+    align-items: stretch;
+    gap: 12px;
   }
   .app-shell.fn-layout-side #view-calc > #fn-panel {
-    min-height: 0;
-    height: 100%;
-    max-height: 100%;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    align-self: stretch;
+    grid-area: functions !important;
+    align-self: stretch !important;
+    justify-self: stretch !important;
+    width: 248px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    height: auto !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 12px !important;
   }
+  .app-shell.fn-layout-side #view-calc > #fn-panel .panel-heading {
+    flex: 0 0 auto;
+  }
+  .app-shell.fn-layout-side #view-calc > #fn-panel .function-groups {
+    display: block !important;
+    flex: 1 1 auto;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+  }
+  .app-shell.fn-layout-side #view-calc > #fn-panel .function-group {
+    margin-bottom: 12px;
+  }
+  .app-shell.fn-layout-side #view-calc > #fn-panel .function-chips {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px;
+  }
+  .app-shell.fn-layout-side #view-calc > #fn-panel .function-chip {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 36px;
+    padding: 6px 4px !important;
+  }
+  .app-shell.fn-layout-side #view-calc > #fn-panel .syntax-hint {
+    flex: 0 0 auto;
+    margin-top: 8px;
+  }
+}
+@media (min-width: 651px) and (max-width: 900px) {
+  .app-shell.fn-layout-side #view-calc.active { grid-template-columns: minmax(0,1fr) 210px !important; }
+  .app-shell.fn-layout-side #view-calc > #fn-panel { width: 210px !important; }
 }

@@ -46,3 +46,9 @@
 ## v1.6.1
 - Исправлено реальное перемещение панели Fn: между выражением и клавиатурой либо в правую вертикальную колонку. Панель больше не позиционируется поверх клавиатуры.
 - Удалён подзаголовок «Алгебра 7–11 · Offline» из шапки.
+
+
+## v1.6.2
+- Side Fn is a fixed-width independent panel aligned to the combined display + keypad workspace.
+- Function content scrolls inside the panel; it no longer contributes intrinsic height to the calculator grid.
+- Updated app and service-worker version identifiers.
