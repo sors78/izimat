@@ -622,3 +622,60 @@ body[data-theme="light"] .app-shell,body[data-theme="light"]{background:var(--bg
 @media(max-width:650px){.settings-grid{grid-template-columns:1fr}.choice-row{gap:8px}.solver-keypad{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.solver-keypad button{min-height:40px;font-size:12px}}
 @media(min-width:900px){.fn-layout-side .calculator-layout{grid-template-columns:minmax(0,1fr) minmax(390px,.85fr)}.fn-layout-side .calc-control-stack{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:10px;align-items:stretch}.fn-layout-side .quick-functions{grid-column:2;grid-row:1 / span 2;overflow:auto;max-height:620px}.fn-layout-side .keypad{grid-column:1;grid-row:1}.fn-layout-between .calc-control-stack{display:flex;flex-direction:column}.fn-layout-between .quick-functions{order:0}.fn-layout-between .keypad{order:1}}
 @media(min-width:900px){.fn-layout-between .calculator-layout{grid-template-columns:minmax(0,1fr)}.fn-layout-between .calc-control-stack{display:flex;flex-direction:column;width:100%}.fn-layout-between .key-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.fn-layout-between .keypad{width:100%}.fn-layout-between .quick-functions{width:100%}}
+
+
+/* Orange Math 1.6.1 — real Fn placement; never cover the keypad */
+@media (min-width: 651px) {
+  #view-calc.active {
+    display: grid !important;
+    gap: 12px;
+    min-height: calc(100svh - 150px);
+    align-content: stretch;
+  }
+  #view-calc .calculator-layout,
+  #view-calc .calc-workspace,
+  #view-calc .calc-control-stack { display: contents !important; }
+  #view-calc .display-card { grid-area: display !important; }
+  #view-calc .keypad { grid-area: keypad !important; min-width: 0; }
+  #view-calc > #fn-panel {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    width: auto !important;
+    max-width: none;
+    max-height: none !important;
+    min-height: 0;
+    overflow: auto;
+    box-shadow: none !important;
+    align-self: stretch;
+    grid-area: functions;
+  }
+  #view-calc .history-section { grid-area: history !important; min-width: 0; }
+  /* Between: a dedicated full-width row between the expression and keypad. */
+  .app-shell.fn-layout-between #view-calc.active {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(190px, .8fr) auto minmax(260px, 1fr) minmax(100px, .35fr);
+    grid-template-areas: "display" "functions" "keypad" "history";
+  }
+  .app-shell.fn-layout-between #view-calc > #fn-panel { display: block; }
+  .app-shell.fn-layout-side #view-calc.active {
+    grid-template-columns: minmax(0,1fr) 92px;
+    grid-template-rows: minmax(190px, .8fr) minmax(260px, 1fr) minmax(100px, .35fr);
+    grid-template-areas: "display functions" "keypad functions" "history history";
+  }
+  .app-shell.fn-layout-side #view-calc > #fn-panel {
+    display: block;
+    padding: 10px 8px;
+  }
+  .app-shell.fn-layout-side #view-calc .panel-heading { display: block; }
+  .app-shell.fn-layout-side #view-calc .panel-heading h2 { font-size: 13px; }
+  .app-shell.fn-layout-side #view-calc .panel-heading .clear-link { font-size: 10px; }
+  .app-shell.fn-layout-side #view-calc .function-groups { grid-template-columns: 1fr; gap: 9px; }
+  .app-shell.fn-layout-side #view-calc .function-chip { width: 100%; min-width: 0; padding: 6px 3px; font-size: 11px; }
+}
+@media (max-width: 650px) {
+  #view-calc > #fn-panel { position: static; order: 2; width: 100%; max-height: 36svh; overflow-y: auto; }
+  #view-calc .calculator-layout { order: 1; }
+  #view-calc .history-section { order: 3; }
+}
+#view-calc > #fn-panel[hidden] { display: none !important; }

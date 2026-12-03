@@ -214,8 +214,20 @@ function solveSystemCurrent() {
 // Settings and reusable solver keyboards
 function applyPreferences(){
   document.body.dataset.theme=state.theme;
-  document.querySelector('.app-shell').classList.toggle('fn-layout-side',state.fnLayout==='side');
-  document.querySelector('.app-shell').classList.toggle('fn-layout-between',state.fnLayout==='between');
+  const shell=document.querySelector('.app-shell');
+  shell.classList.toggle('fn-layout-side',state.fnLayout==='side');
+  shell.classList.toggle('fn-layout-between',state.fnLayout==='between');
+  // Keep the Fn panel as a direct grid item of the calculator view. This makes
+  // both layouts real layout changes instead of an absolutely-positioned overlay.
+  const panel=$('#fn-panel');
+  const view=$('#view-calc');
+  if(panel && view){
+    const history=view.querySelector('.history-section');
+    if(panel.parentElement!==view) view.insertBefore(panel,history);
+    panel.dataset.layout=state.fnLayout;
+  }
+  const toggle=$('#fn-toggle');
+  if(toggle) toggle.setAttribute('aria-controls','fn-panel');
   const meta=document.querySelector('meta[name="theme-color"]'); if(meta)meta.content=state.theme==='light'?'#f3f5f8':'#101114';
 }
 function renderSettings(){
@@ -224,6 +236,7 @@ function renderSettings(){
 }
 $$('[data-theme-choice]').forEach(b=>b.addEventListener('click',()=>{state.theme=b.dataset.themeChoice;localStorage.setItem('orange-math-theme',state.theme);applyPreferences();renderSettings();}));
 $$('[name="fn-layout"]').forEach(r=>r.addEventListener('change',()=>{state.fnLayout=r.value;localStorage.setItem('orange-math-fn-layout',state.fnLayout);applyPreferences();}));
+applyPreferences();
 $('#settings-btn').addEventListener('click',()=>setView('settings'));
 const solverKeys=['7','8','9','(',')','⌫','4','5','6','x','y','÷','1','2','3','+','−','×','0','.','=','^','√','AC','π','log(','ln(','sin(','cos(',';'];
 function renderSolverKeypads(){
