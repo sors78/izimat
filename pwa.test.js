@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { solveEquation } from './math-engine.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = name => readFileSync(resolve(root, name), 'utf8');
@@ -114,4 +115,10 @@ test('calculator power key inserts an editable exponent expression', () => {
   const app = read('app.js');
   assert.match(app, /insertAtCursor\('\^\(\)'\)/);
   assert.match(read('index.html'), /data-insert="x"/);
+});
+
+
+test('equation solver handles a variable raised to a logarithmic expression', () => {
+  const result = solveEquation('x^(log_5(125)) = 8');
+  assert.ok(result.roots.some(root => Math.abs(root - 2) < 1e-8));
 });
