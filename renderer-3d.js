@@ -251,17 +251,23 @@ export class Geometry3DRenderer {
   }
   clearSelection(){if(this.selectedOverlay){this._remove(this.selectedOverlay);this.selectedOverlay=null;}}
   async exportPNG({scale=2}={}){
-    if(this.disposed||!this.renderer||!this.renderer.domElement?.isConnected)throw new Error('3D-сцена недоступна для экспорта.');
-    if(this.renderer.getContext().isContextLost())throw new Error('WebGL-контекст потерян. Перезапустите 3D-сцену и повторите экспорт.');
-    const width=Math.max(1,this.host.clientWidth),height=Math.max(1,this.host.clientHeight);
+    const canvas=this.renderer?.domElement;
+    if(this.disposed||!this.renderer||!canvas?.isConnected)throw new Error('3D-сцена недоступна для экспорта.');
+    if(typeof canvas.toBlob!=='function')throw new Error('Этот браузер не поддерживает экспорт canvas в PNG.');
+    const context=this.renderer.getContext();
+    if(!context||context.isContextLost())throw new Error('WebGL-контекст потерян. Перезапустите 3D-сцену и повторите экспорт.');
+    const width=Math.max(1,Math.floor(this.host.clientWidth)),height=Math.max(1,Math.floor(this.host.clientHeight));
     const pixelRatio=this.renderer.getPixelRatio();
-    const factor=Math.min(3,Math.max(1,Number(scale)||2));
+    const requestedScale=Number(scale);
+    if(!Number.isFinite(requestedScale)||requestedScale<=0)throw new RangeError('Масштаб PNG должен быть положительным числом.');
+    const factor=Math.min(3,Math.max(1,requestedScale));
     try{
       this.renderer.setPixelRatio(factor);
       this.renderer.setSize(width,height,false);
       this.render();
+      if(!canvas.width||!canvas.height)throw new Error('Размер изображения сцены равен нулю.');
       const blob=await new Promise((resolve,reject)=>{
-        try{this.renderer.domElement.toBlob(value=>value?resolve(value):reject(new Error('Браузер не смог сформировать PNG-изображение.')), 'image/png');}
+        try{canvas.toBlob(value=>value&&value.type==='image/png'?resolve(value):reject(new Error('Браузер не смог сформировать PNG-изображение.')), 'image/png');}
         catch(error){reject(error);}
       });
       if(!blob.size)throw new Error('Получено пустое PNG-изображение.');
@@ -270,7 +276,7 @@ export class Geometry3DRenderer {
       if(!this.disposed&&this.renderer){
         this.renderer.setPixelRatio(pixelRatio);
         this.renderer.setSize(width,height,false);
-        this.render();
+        if(!this.renderer.getContext().isContextLost())this.render();
       }
     }
   }
