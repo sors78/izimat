@@ -2,41 +2,124 @@ import earcut from 'earcut';
 /* IZIMAT 3.0 PRO — geometric sections. */
 import { add3, sub3, scale3, dot3, cross3, norm3, normalize3, signedDistanceToPlane } from './spatial-engine.js';
 import { planeLocalBasis } from './plane-engine.js';
-const unique=(points,tol)=>points.filter((p,i)=>points.findIndex(q=>norm3(sub3(p,q))<=tol)===i);
-const polygonArea=(pts)=>{if(pts.length<3)return 0;let s={x:0,y:0,z:0};for(let i=0;i<pts.length;i++)s=add3(s,cross3(pts[i],pts[(i+1)%pts.length]));return norm3(s)/2;};
-const perimeter=pts=>pts.reduce((s,p,i)=>s+norm3(sub3(p,pts[(i+1)%pts.length])),0);
-function orderOnPlane(points,plane) {
-  const basis=planeLocalBasis(plane),center=scale3(points.reduce((s,p)=>add3(s,p),{x:0,y:0,z:0}),1/points.length);
-  return points.slice().sort((a,b)=>{
-    const pa=sub3(a,center),pb=sub3(b,center);
-    return Math.atan2(dot3(pa,basis.v),dot3(pa,basis.u))-Math.atan2(dot3(pb,basis.v),dot3(pb,basis.u));
+
+const unique = (points, tolerance) => points.filter((point, index) =>
+  points.findIndex(candidate => norm3(sub3(point, candidate)) <= tolerance) === index
+);
+const polygonArea = points => {
+  if (points.length < 3) return 0;
+  let sum = { x: 0, y: 0, z: 0 };
+  for (let i = 0; i < points.length; i++) {
+    sum = add3(sum, cross3(points[i], points[(i + 1) % points.length]));
+  }
+  return norm3(sum) / 2;
+};
+const perimeter = points => points.reduce(
+  (sum, point, index) => sum + norm3(sub3(point, points[(index + 1) % points.length])), 0
+);
+
+function normalizedPlane(plane) {
+  if (!plane?.normal || ![plane.normal.x, plane.normal.y, plane.normal.z, plane.D].every(Number.isFinite)) {
+    throw new TypeError('Expected a plane with finite normal and D');
+  }
+  const length = norm3(plane.normal);
+  if (!(length > 0)) throw new RangeError('Plane normal cannot be zero');
+  return {
+    ...plane,
+    normal: scale3(plane.normal, 1 / length),
+    D: plane.D / length
+  };
+}
+
+function orderOnPlane(points, plane) {
+  const basis = planeLocalBasis(plane);
+  const center = scale3(points.reduce((sum, point) => add3(sum, point), { x: 0, y: 0, z: 0 }), 1 / points.length);
+  return points.slice().sort((a, b) => {
+    const pa = sub3(a, center), pb = sub3(b, center);
+    return Math.atan2(dot3(pa, basis.v), dot3(pa, basis.u))
+      - Math.atan2(dot3(pb, basis.v), dot3(pb, basis.u));
   });
 }
-export function intersectPolyhedron(polyhedron,plane,tolerance=1e-8) {
-  if(!polyhedron||!Array.isArray(polyhedron.vertices)||!Array.isArray(polyhedron.edges))throw new TypeError('Expected a polyhedron with vertices and edges');
-  const values=polyhedron.vertices.map(p=>signedDistanceToPlane(p,plane)),points=[];
-  for(let i=0;i<values.length;i++)if(Math.abs(values[i])<=tolerance)points.push(polyhedron.vertices[i]);
-  for(const [a,b] of polyhedron.edges) {
-    const da=values[a],db=values[b];
-    if((da< -tolerance&&db>tolerance)||(da>tolerance&&db< -tolerance)) {
-      const t=da/(da-db);points.push(add3(polyhedron.vertices[a],scale3(sub3(polyhedron.vertices[b],polyhedron.vertices[a]),t)));
+
+/**
+ * Intersect a convex polyhedron with a plane.
+ * Distances are measured against a normalized plane; tolerance is scale-aware.
+ * Degenerate point/edge contacts are returned explicitly and coplanar faces
+ * retain the polygon shape while exposing relation: 'coplanar-face'.
+ */
+export function intersectPolyhedron(polyhedron, plane, tolerance = 1e-8) {
+  if (!polyhedron || !Array.isArray(polyhedron.vertices) || !Array.isArray(polyhedron.edges)) {
+    throw new TypeError('Expected a polyhedron with vertices and edges');
+  }
+  if (!Number.isFinite(tolerance) || tolerance <= 0) {
+    throw new RangeError('Tolerance must be positive and finite');
+  }
+  if (polyhedron.vertices.some(point => !point || ![point.x, point.y, point.z].every(Number.isFinite))) {
+    throw new TypeError('Polyhedron vertices must contain finite coordinates');
+  }
+  const normalized = normalizedPlane(plane);
+  const coordinateScale = Math.max(1, ...polyhedron.vertices.map(point => norm3(point)), Math.abs(normalized.D));
+  const epsilon = tolerance * coordinateScale;
+  const distances = polyhedron.vertices.map(point => signedDistanceToPlane(point, normalized));
+  const points = [];
+
+  for (let index = 0; index < distances.length; index++) {
+    if (Math.abs(distances[index]) <= epsilon) points.push(polyhedron.vertices[index]);
+  }
+
+  for (const edge of polyhedron.edges) {
+    if (!Array.isArray(edge) || edge.length !== 2 ||
+        !edge.every(index => Number.isInteger(index) && index >= 0 && index < distances.length)) {
+      throw new TypeError('Polyhedron edges must reference two existing vertices');
+    }
+    const [a, b] = edge;
+    const da = distances[a], db = distances[b];
+    if ((da < -epsilon && db > epsilon) || (da > epsilon && db < -epsilon)) {
+      const ratio = da / (da - db);
+      points.push(add3(
+        polyhedron.vertices[a],
+        scale3(sub3(polyhedron.vertices[b], polyhedron.vertices[a]), ratio)
+      ));
     }
   }
-  const clean=unique(points,tolerance*10);
-  if(clean.length<3)return {kind:clean.length?'degenerate':'empty',vertices:clean,edges:[],area:0,perimeter:clean.length===2?norm3(sub3(clean[0],clean[1])):0};
-  const ordered=orderOnPlane(clean,plane),edges=ordered.map((p,i)=>[p,ordered[(i+1)%ordered.length]]);
-  return {kind:'polygon',vertices:ordered,edges,area:polygonArea(ordered),perimeter:perimeter(ordered)};
+
+  const clean = unique(points, epsilon);
+  if (clean.length === 0) {
+    return { kind: 'empty', relation: 'disjoint', vertices: [], edges: [], area: 0, perimeter: 0 };
+  }
+  if (clean.length === 1) {
+    return { kind: 'degenerate', relation: 'point-contact', vertices: clean, edges: [], area: 0, perimeter: 0 };
+  }
+  if (clean.length === 2) {
+    const length = norm3(sub3(clean[0], clean[1]));
+    return { kind: 'degenerate', relation: 'edge-contact', vertices: clean, edges: [[clean[0], clean[1]]], area: 0, perimeter: length };
+  }
+
+  const ordered = orderOnPlane(clean, normalized);
+  const area = polygonArea(ordered);
+  if (!(area > epsilon * epsilon) || !Number.isFinite(area)) {
+    return {
+      kind: 'degenerate', relation: 'collinear-contact', vertices: ordered,
+      edges: [], area: 0, perimeter: perimeter(ordered)
+    };
+  }
+
+  const coplanarFace = Array.isArray(polyhedron.faces) && polyhedron.faces.some(face =>
+    Array.isArray(face) && face.length >= 3 &&
+    face.every(index => Number.isInteger(index) && index >= 0 && index < distances.length &&
+      Math.abs(distances[index]) <= epsilon)
+  );
+  const edges = ordered.map((point, index) => [point, ordered[(index + 1) % ordered.length]]);
+  return {
+    kind: 'polygon',
+    relation: coplanarFace ? 'coplanar-face' : 'proper-section',
+    vertices: ordered,
+    edges,
+    area,
+    perimeter: perimeter(ordered)
+  };
 }
-export function triangulateSection(section,plane) {
-  if(!section||!Array.isArray(section.vertices)||section.vertices.length<3) return {vertices:[],triangles:[]};
-  const basis=planeLocalBasis(plane),center=scale3(section.vertices.reduce((s,p)=>add3(s,p),{x:0,y:0,z:0}),1/section.vertices.length);
-  const flat=[];
-  for(const p of section.vertices){const d=sub3(p,center);flat.push(dot3(d,basis.u),dot3(d,basis.v));}
-  const indices=earcut(flat);
-  const triangles=[];
-  for(let i=0;i<indices.length;i+=3)triangles.push([indices[i],indices[i+1],indices[i+2]]);
-  return {vertices:section.vertices.map(p=>({...p})),triangles,coordinates:flat};
-}
+
 export function intersectSphere(sphere,plane,tolerance=1e-9) {
   const center=sphere.center||{x:0,y:0,z:0},radius=sphere.parameters?.r??sphere.radius;
   if(!(radius>0))throw new RangeError('Sphere radius must be positive');
