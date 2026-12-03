@@ -7,7 +7,7 @@ export const createPlaneByPointDirections=(point,u,v)=>planeFromPointDirections(
 export function comparePlanes(first,second,tolerance=1e-9) {
   const relation=planePlaneIntersection(first,second,tolerance);
   const angle=Math.acos(Math.max(-1,Math.min(1,Math.abs(dot3(first.normal,second.normal)))));
-  return {...relation,angle,distance:relation.relation==='parallel'?Math.abs(first.D-second.D):0};
+  return {...relation,angle,distance:relation.relation==='parallel'?Math.abs(first.D-(dot3(first.normal,second.normal)>=0?second.D:-second.D)):0};
 }
 export function compareLinePlane(line,plane,tolerance=1e-9) {
   const intersection=linePlaneIntersection(line,plane,tolerance);
