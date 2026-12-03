@@ -263,7 +263,6 @@ const solverKeys=[
   ['0','0'],['.','.'],['x','x','utility'],['xʸ','POWER','operator'],['=','=','equals']
 ];
 const solverFunctions=[
-  ['x²','^2'],['xʸ','^('],['√x','sqrt('],['ⁿ√x','root('],
   ['x','x'],['xʸ','POWER'],['x²','^2'],['x³','^3'],
   ['√x','sqrt('],['∛x','cbrt('],['|x|','abs('],['ⁿ√x','root('],
   ['logₐ','log_'],['log₂','log2('],['lg','log('],['ln','ln('],
