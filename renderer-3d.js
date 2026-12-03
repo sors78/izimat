@@ -1,5 +1,6 @@
 /* IZIMAT 3.0 PRO — Three.js renderer. Visualization only; no math is performed here. */
 import * as THREE from 'three';
+import earcut from 'earcut';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
@@ -29,7 +30,14 @@ export class Geometry3DRenderer {
   _remove(node){if(!node)return;node.traverse?.(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose?.();});this.scene.remove(node);}
   clearSolid(){if(this.selectedOverlay)this._remove(this.selectedOverlay);this.selectedOverlay=null;this.transform.detach();this.solidMesh=null;this.solidEdges=null;this.solidVertices=null;this.solidLabels=null;for(const child of [...this.solidRoot.children])this._remove(child);this.solidRoot.clear();this.objects=[];}
   _meshFromPolyhedron(model){
-    const positions=[];for(const face of model.faces||[]){for(let i=1;i<face.length-1;i++){for(const id of [face[0],face[i],face[i+1]]){const p=model.vertices[id];positions.push(p.x,p.y,p.z);}}}
+    const positions=[];for(const face of model.faces||[]){
+      if(face.length===3){for(const id of face){const p=model.vertices[id];positions.push(p.x,p.y,p.z);}continue;}
+      const origin=new THREE.Vector3(model.vertices[face[0]].x,model.vertices[face[0]].y,model.vertices[face[0]].z);
+      const p1=new THREE.Vector3(model.vertices[face[1]].x,model.vertices[face[1]].y,model.vertices[face[1]].z),p2=new THREE.Vector3(model.vertices[face[2]].x,model.vertices[face[2]].y,model.vertices[face[2]].z);
+      const normal=new THREE.Vector3().crossVectors(p1.clone().sub(origin),p2.clone().sub(origin)).normalize(),axis=Math.abs(normal.x)<.8?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0),u=new THREE.Vector3().crossVectors(normal,axis).normalize(),v=new THREE.Vector3().crossVectors(normal,u).normalize(),flat=[];
+      for(const id of face){const delta=new THREE.Vector3(model.vertices[id].x,model.vertices[id].y,model.vertices[id].z).sub(origin);flat.push(delta.dot(u),delta.dot(v));}
+      const triangles=earcut(flat);for(const id of triangles){const p=model.vertices[face[id]];positions.push(p.x,p.y,p.z);}
+    }
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();
     const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xf28a3a,metalness:.08,roughness:.48,side:THREE.DoubleSide}));
     const edgePositions=[];for(const [a,b] of model.edges){const p=model.vertices[a],q=model.vertices[b];edgePositions.push(p.x,p.y,p.z,q.x,q.y,q.z);}const edgeGeometry=new THREE.BufferGeometry();edgeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(edgePositions,3));const edges=new THREE.LineSegments(edgeGeometry,new THREE.LineBasicMaterial({color:0x282b31,linewidth:1}));edges.userData={kind:'edge'};
