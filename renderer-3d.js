@@ -4,9 +4,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 export class Geometry3DRenderer {
-  constructor(host,{onSelect=()=>{}}={}) {
+  constructor(host,{onSelect=()=>{},onMoveEnd=()=>{}}={}) {
     if(!host)throw new TypeError('3D host element is required');
-    this.host=host;this.onSelect=onSelect;this.objects=[];this.solidRoot=new THREE.Group();this.scene=new THREE.Scene();
+    this.host=host;this.onSelect=onSelect;this.onMoveEnd=onMoveEnd;this.activeConstructionId=null;this.constructionMeshes=new Map();this.objects=[];this.solidRoot=new THREE.Group();this.scene=new THREE.Scene();
     this.scene.background=null;this.camera=new THREE.PerspectiveCamera(42,1,0.01,1000);this.camera.up.set(0,0,1);this.camera.position.set(6,-8,6);
     this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));this.renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight));
@@ -22,6 +22,7 @@ export class Geometry3DRenderer {
     this.scene.add(this.solidRoot);this.constructionRoot=new THREE.Group();this.scene.add(this.constructionRoot);this.planeObjects=new Map();this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();
     this.transform=new TransformControls(this.camera,this.renderer.domElement);this.scene.add(this.transform.getHelper());
     this.transform.addEventListener('dragging-changed',e=>{this.controls.enabled=!e.value;});
+    this.transform.addEventListener('mouseUp',()=>{const object=this.transform.object;if(object?.userData?.constructionId){const p=object.position;this.onMoveEnd(object.userData.constructionId,{x:p.x,y:p.y,z:p.z});this.activeConstructionId=null;}});
     this.renderer.domElement.addEventListener('pointerup',e=>this._pick(e));
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.render();
   }
@@ -53,11 +54,11 @@ export class Geometry3DRenderer {
     this.solidRoot.add(group);this.fitCamera();this.render();
   }
   setConstructionObjects(objects=[]) {
-    for(const child of [...this.constructionRoot.children])this._remove(child);this.constructionRoot.clear();
+    this.transform.detach();for(const child of [...this.constructionRoot.children])this._remove(child);this.constructionRoot.clear();this.constructionMeshes.clear();
     const byId=new Map(objects.map(o=>[o.id,o]));
-    const pointMesh=p=>{const mesh=new THREE.Mesh(new THREE.SphereGeometry(.065,12,8),new THREE.MeshBasicMaterial({color:0xff9a4a}));mesh.position.set(p.x,p.y,p.z);return mesh;};
+    const pointMesh=(p,id)=>{const mesh=new THREE.Mesh(new THREE.SphereGeometry(.075,16,10),new THREE.MeshStandardMaterial({color:0xff9a4a,emissive:0x321500}));mesh.position.set(p.x,p.y,p.z);mesh.userData={constructionId:id,kind:'construction-point'};this.constructionMeshes.set(id,mesh);return mesh;};
     for(const object of objects){
-      if(object.kind==='point'||object.kind==='derived-point'){this.constructionRoot.add(pointMesh(object.position));continue;}
+      if(object.kind==='point'||object.kind==='derived-point'){this.constructionRoot.add(pointMesh(object.position,object.id));continue;}
       if(object.kind==='segment'||object.kind==='line'||object.kind==='derived-line'||object.kind==='vector'){
         const a=object.kind==='vector'?object.origin:object.kind==='segment'?byId.get(object.parents[0])?.position:object.point;
         const b=object.kind==='vector'?{x:a.x+object.components.x,y:a.y+object.components.y,z:a.z+object.components.z}:object.kind==='segment'?byId.get(object.parents[1])?.position:null;
@@ -112,7 +113,9 @@ export class Geometry3DRenderer {
   detachTransform(){this.transform.detach();}
   _pick(event){
     const rect=this.renderer.domElement.getBoundingClientRect();this.pointer.x=((event.clientX-rect.left)/rect.width)*2-1;this.pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
-    this.raycaster.setFromCamera(this.pointer,this.camera);const hits=this.raycaster.intersectObjects(this.objects,false);
+    this.raycaster.setFromCamera(this.pointer,this.camera);const constructionHits=this.raycaster.intersectObjects([...this.constructionMeshes.values()],false);
+    if(constructionHits.length){const hit=constructionHits[0];this.activeConstructionId=hit.object.userData.constructionId;this.transform.attach(hit.object);this.onSelect({kind:'construction-point',constructionId:this.activeConstructionId,point:{x:hit.point.x,y:hit.point.y,z:hit.point.z}});return;}
+    const hits=this.raycaster.intersectObjects(this.objects,false);
     if(hits.length){const hit=hits[0];this.onSelect({kind:hit.object.userData.kind||'object',faceIndex:hit.faceIndex??null,point:{x:hit.point.x,y:hit.point.y,z:hit.point.z}});}
   }
   resize(){if(!this.host.isConnected)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);this.render();}
