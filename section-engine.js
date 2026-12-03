@@ -1,7 +1,7 @@
 import earcut from 'earcut';
 /* IZIMAT 3.0 PRO — geometric sections. */
 import { add3, sub3, scale3, dot3, cross3, norm3, normalize3, signedDistanceToPlane } from './spatial-engine.js';
-import { planeLocalBasis } from './plane-engine.js';
+import { planeLocalBasis, projectToPlaneCoordinates } from './plane-engine.js';
 
 const unique = (points, tolerance) => points.filter((point, index) =>
   points.findIndex(candidate => norm3(sub3(point, candidate)) <= tolerance) === index
@@ -230,4 +230,26 @@ export function intersectCurvedSolid(solid,plane,options={}) {
   if(solid.kind==='cylinder')return intersectCylinder(solid,plane,options.tolerance,options.samples);
   if(solid.kind==='cone')return intersectCone(solid,plane,options.tolerance,options.samples);
   throw new RangeError('Curved section is not supported for this solid');
+}
+
+
+/** Triangulate an ordered planar section into index triples for the 3D renderer. */
+export function triangulateSection(section, plane) {
+  if (!section || !Array.isArray(section.vertices) || section.vertices.length < 3) {
+    throw new TypeError('A polygon section with at least three vertices is required');
+  }
+  if (!plane?.normal || !Number.isFinite(plane.D)) {
+    throw new TypeError('A valid section plane is required');
+  }
+  const coordinates = section.vertices.map(point => projectToPlaneCoordinates(point, plane));
+  const flat = coordinates.flatMap(point => [point.x, point.y]);
+  const indices = earcut(flat);
+  if (indices.length !== (section.vertices.length - 2) * 3) {
+    throw new Error('Section triangulation did not produce a complete polygon mesh');
+  }
+  const triangles = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    triangles.push([indices[i], indices[i + 1], indices[i + 2]]);
+  }
+  return { vertices: section.vertices, triangles };
 }

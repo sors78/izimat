@@ -68,7 +68,7 @@ test('tetrahedron: central plane produces a four-vertex section with reference a
 
 test('tetrahedron: plane containing an edge is classified as degenerate', () => {
   const tetrahedron = createSolid('tetrahedron', { a: 2 });
-  const section = intersectPolyhedron(tetrahedron, createPlaneByEquation(1, 1, 0, 0));
+  const section = intersectPolyhedron(tetrahedron, createPlaneByEquation(2, 1, -1, -1.4142135623730951));
   assert.equal(section.kind, 'degenerate');
   assert.equal(section.relation, 'edge-contact');
   assert.equal(section.vertices.length, 2);

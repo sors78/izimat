@@ -117,9 +117,9 @@ export function solveMissingSolidParameter(type,quantity,target,known={},options
     return solved(key,value,formula,p,substitution,options.unit);
   };
   const ready=(...keys)=>keys.every(k=>p[k]!=null&&Number.isFinite(Number(p[k]))&&Number(p[k])>0);
-  if(type==='cube'&&p.a==null&&quantity==='volume')return missing('a','V = a³','()=>root(target,3)','a = ∛'+formatNumber(target));
-  if(type==='cube'&&p.a==null&&quantity==='surface')return missing('a','S = 6a²','()=>Math.sqrt(target/6)','a = √('+formatNumber(target)+'/6)');
-  if(type==='cube'&&p.a==null&&['diagonal','spaceDiagonal'].includes(quantity))return missing('a','d = a√3','()=>target/Math.sqrt(3)','a = '+formatNumber(target)+'/√3');
+  if(type==='cube'&&p.a==null&&quantity==='volume')return missing('a','V = a³',()=>root(target,3),'a = ∛'+formatNumber(target));
+  if(type==='cube'&&p.a==null&&quantity==='surface')return missing('a','S = 6a²',()=>Math.sqrt(target/6),'a = √('+formatNumber(target)+'/6)');
+  if(type==='cube'&&p.a==null&&['diagonal','spaceDiagonal'].includes(quantity))return missing('a','d = a√3',()=>target/Math.sqrt(3),'a = '+formatNumber(target)+'/√3');
   if(type==='cuboid'){
     for(const key of ['a','b','c'])if(p[key]==null){
       const other=['a','b','c'].filter(k=>k!==key);if(!ready(...other))continue;
