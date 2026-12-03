@@ -1,5 +1,5 @@
 /* IZIMAT 3.0 PRO — spatial analytic geometry. DOM-independent. */
-import { orient2d, orient3d } from 'robust-predicates';
+import { orient2d, orient3d, incircle, insphere } from 'robust-predicates';
 import { vec3 } from 'gl-matrix';
 
 export const DEFAULT_TOLERANCE = 1e-9;
@@ -35,6 +35,8 @@ export function divideSegment3(a,b,ratio) {
 }
 export function orientation2D(a,b,c) { return orient2d(a.x,a.y,b.x,b.y,c.x,c.y); }
 export function orientation3D(a,b,c,d) { return orient3d(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,d.x,d.y,d.z); }
+export function inCircle2D(a,b,c,p) { return incircle(a.x,a.y,b.x,b.y,c.x,c.y,p.x,p.y); }
+export function inSphere3D(a,b,c,d,p) { return insphere(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,d.x,d.y,d.z,p.x,p.y,p.z); }
 
 export function planeFromEquation(A,B,C,D,tolerance=DEFAULT_TOLERANCE) {
   [A,B,C,D].forEach((v,i)=>finite(v,['A','B','C','D'][i]));
