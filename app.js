@@ -447,8 +447,8 @@ $('#derivative-expression').addEventListener('keydown',event=>{if(event.key==='E
 $('#derivative-at').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();calculateDerivativeCurrent();}});
 $('#calculate-integral').addEventListener('click',calculateIntegralCurrent);
 $('#integral-expression').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();calculateIntegralCurrent();}});
-$('[data-derivative-example]').forEach(button=>button.addEventListener('click',()=>{$('#derivative-expression').value=button.dataset.derivativeExample;calculateDerivativeCurrent();}));
-$('[data-integral-example]').forEach(button=>button.addEventListener('click',()=>{$('#integral-expression').value=button.dataset.integralExample;if(button.dataset.integralFrom!==undefined)$('#integral-from').value=button.dataset.integralFrom;if(button.dataset.integralTo!==undefined)$('#integral-to').value=button.dataset.integralTo;calculateIntegralCurrent();}));
+$$('[data-derivative-example]').forEach(button=>button.addEventListener('click',()=>{$('#derivative-expression').value=button.dataset.derivativeExample;calculateDerivativeCurrent();}));
+$$('[data-integral-example]').forEach(button=>button.addEventListener('click',()=>{$('#integral-expression').value=button.dataset.integralExample;if(button.dataset.integralFrom!==undefined)$('#integral-from').value=button.dataset.integralFrom;if(button.dataset.integralTo!==undefined)$('#integral-to').value=button.dataset.integralTo;calculateIntegralCurrent();}));
 // Geometry workspace: validated 2D constructions, measurements and function plots.
 const geoState={mode:'shapes',points:[],scale:25};
 const geoSvg=$('#geo-svg'), geoGrid=$('#geo-grid'), geoDrawing=$('#geo-drawing');
