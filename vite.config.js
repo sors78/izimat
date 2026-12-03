@@ -8,7 +8,7 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.js',
-      injectRegister: 'auto',
+      injectRegister: null,
       registerType: 'prompt',
       manifest: false,
       includeAssets: [
