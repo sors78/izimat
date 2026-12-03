@@ -194,15 +194,22 @@ export class ConstructionWorkspace {
   }
   undo(){
     if(!this.undoStack.length)return false;
-    const current=this._snapshot(),previous=this.undoStack.pop();
-    this.redoStack.push(current);this.objects=clone(previous.objects);this.nextId=previous.nextId;
-    this.recompute();return true;
+    const current=this._snapshot(),previous=this.undoStack[this.undoStack.length-1];
+    this.objects=clone(previous.objects);this.nextId=previous.nextId;
+    try{this.recompute();}
+    catch(error){this.objects=current.objects;this.nextId=current.nextId;throw error;}
+    this.undoStack.pop();this.redoStack.push(current);
+    return true;
   }
   redo(){
     if(!this.redoStack.length)return false;
-    const current=this._snapshot(),next=this.redoStack.pop();
-    this.undoStack.push(current);this.objects=clone(next.objects);this.nextId=next.nextId;
-    this.recompute();return true;
+    const current=this._snapshot(),next=this.redoStack[this.redoStack.length-1];
+    this.objects=clone(next.objects);this.nextId=next.nextId;
+    try{this.recompute();}
+    catch(error){this.objects=current.objects;this.nextId=current.nextId;throw error;}
+    this.redoStack.pop();this.undoStack.push(current);
+    if(this.undoStack.length>100)this.undoStack.shift();
+    return true;
   }
   clear(){
     if(!this.objects.length)return false;

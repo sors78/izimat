@@ -120,3 +120,47 @@ test('remove and clear are undoable and no-op clear does not create history',()=
   const size=w.undoStack.length;assert.equal(w.clear(),true);
   assert.equal(w.clear(),false);assert.equal(w.undoStack.length,size+1);
 });
+
+
+test('undo and redo of cascade deletion restore the complete dependency graph',()=>{
+  const w=new ConstructionWorkspace(),a=w.addPoint(0,0,0),b=w.addPoint(2,0,0),mid=w.addMidpoint(a.id,b.id);
+  const line=w.addLine(mid.id,b.id),onLine=w.addPointOnLine(line.id,2);
+  assert.equal(w.remove(a.id),true);
+  assert.equal(w.objects.length,1);
+  assert.equal(w.undo(),true);
+  assert.deepEqual(w.objects.map(o=>o.id).sort((x,y)=>x-y),[a.id,b.id,mid.id,line.id,onLine.id].sort((x,y)=>x-y));
+  close(w.get(onLine.id).position.x,3);
+  assert.equal(w.redo(),true);
+  assert.equal(w.objects.length,1);
+  assert.ok(w.get(b.id));
+});
+
+test('a new edit after undo clears redo history and preserves independent snapshots',()=>{
+  const w=new ConstructionWorkspace(),a=w.addPoint(0,0,0),b=w.addPoint(2,0,0);
+  w.updatePoint(b.id,{x:4,y:0,z:0});
+  assert.equal(w.undo(),true);
+  assert.equal(w.canRedo,true);
+  w.addPoint(8,0,0);
+  assert.equal(w.canRedo,false);
+  assert.equal(w.redo(),false);
+  close(w.get(b.id).position.x,2);
+});
+
+test('failed undo or redo validation leaves current state and history stacks untouched',()=>{
+  const w=new ConstructionWorkspace(),p=w.addPoint(1,2,3),before=w.serialize();
+  w.undoStack.push({objects:[{id:2,kind:'derived-point',operation:'midpoint',parents:[99,99]}],nextId:3});
+  const undoLength=w.undoStack.length,redoLength=w.redoStack.length;
+  assert.throws(()=>w.undo(),/missing dependency/i);
+  assert.deepEqual(w.serialize(),before);
+  assert.equal(w.undoStack.length,undoLength);
+  assert.equal(w.redoStack.length,redoLength);
+  w.undoStack.pop();
+  assert.equal(w.undo(),true);
+  const afterUndo=w.serialize();
+  w.redoStack.push({objects:[{id:2,kind:'derived-point',operation:'midpoint',parents:[99,99]}],nextId:3});
+  const undoAfter=w.undoStack.length,redoAfter=w.redoStack.length;
+  assert.throws(()=>w.redo(),/missing dependency/i);
+  assert.deepEqual(w.serialize(),afterUndo);
+  assert.equal(w.undoStack.length,undoAfter);
+  assert.equal(w.redoStack.length,redoAfter);
+});
