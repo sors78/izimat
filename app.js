@@ -385,7 +385,7 @@ renderSolverKeypads();
 applyPreferences();
 
 // Main navigation
-$('.nav-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
+$$('.nav-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
 // Angle selection
 $$('[data-angle]').forEach(button=>button.addEventListener('click',()=>{
   state.angleMode=button.dataset.angle;
