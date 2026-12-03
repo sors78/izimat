@@ -28,20 +28,40 @@ const createUpdateNotice=()=>{
   return notice;
 };
 
-if('serviceWorker' in navigator && (location.protocol==='https:' || (location.hostname==='localhost' || location.hostname==='127.0.0.1' || location.hostname==='[::1]'))) {
-  let updateSW;
-  updateSW=registerSW({
-    immediate:true,
-    onNeedRefresh(){
-      const notice=createUpdateNotice();
-      const updateButton=notice.querySelector('button');
-      updateButton.addEventListener('click',()=>updateSW(true),{once:true});
-    },
-    onOfflineReady(){
-      document.documentElement.dataset.offlineReady='true';
-    },
-    onRegisterError(error){
-      console.error('IZIMAT service worker registration failed:',error);
+if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1','[::1]'].includes(location.hostname))) {
+  // Remove the legacy 2.0.3 worker/cache before installing the Workbox 3.0 worker.
+  const migrateLegacyWorker = async () => {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations
+      .filter(registration => [registration.active, registration.waiting, registration.installing]
+        .filter(Boolean)
+        .some(worker => new URL(worker.scriptURL).pathname.endsWith('/service-worker.js')))
+      .map(registration => registration.unregister()));
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys
+        .filter(key => key === 'izimat-shell-v2.0.3')
+        .map(key => caches.delete(key)));
     }
-  });
+  };
+
+  let updateSW;
+  migrateLegacyWorker()
+    .catch(error => console.warn('IZIMAT legacy cache migration failed:', error))
+    .finally(() => {
+      updateSW=registerSW({
+        immediate:true,
+        onNeedRefresh(){
+          const notice=createUpdateNotice();
+          const updateButton=notice.querySelector('button');
+          updateButton.addEventListener('click',()=>updateSW(true),{once:true});
+        },
+        onOfflineReady(){
+          document.documentElement.dataset.offlineReady='true';
+        },
+        onRegisterError(error){
+          console.error('IZIMAT service worker registration failed:',error);
+        }
+      });
+    });
 }
