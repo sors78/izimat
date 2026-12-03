@@ -64,12 +64,12 @@ test('calculus example buttons set their stated integration limits', () => {
   assert.match(read('app.js'), /button\.dataset\.integralTo/);
 });
 
-test('version metadata is consistent at 2.0.3', () => {
+test('version metadata is consistent at 3.0.0', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('index.html');
-  assert.equal(pkg.version, '2.0.3');
+  assert.equal(pkg.version, '3.0.0');
   assert.match(html, /IZIMAT\s*<b>v2\.0\.3<\/b>/);
-  assert.match(html, /ВЕРСИЯ 2.0.3/);
+  assert.match(html, /ВЕРСИЯ 3.0.0/);
 });
 
 test('mobile and tablet responsive breakpoints exist', () => {
@@ -96,10 +96,12 @@ test('geometry contains all four matching mode tabs and panels', () => {
   }
 });
 
-test('release metadata and offline cache are 2.0.3', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '2.0.3');
-  assert.ok(read('index.html').includes('ВЕРСИЯ 2.0.3'));
-  assert.ok(read('service-worker.js').includes('izimat-shell-v2.0.3'));
+test('release metadata and Workbox offline service worker are 3.0.0', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '3.0.0');
+  assert.ok(read('index.html').includes('ВЕРСИЯ 3.0.0'));
+  assert.ok(read('vite.config.js').includes("strategies: 'injectManifest'"));
+  assert.ok(read('src/sw.js').includes('precacheAndRoute(self.__WB_MANIFEST)'));
+  assert.ok(read('src/sw.js').includes('cleanupOutdatedCaches'));
 });
 
 
