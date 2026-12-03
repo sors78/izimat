@@ -47,48 +47,100 @@ export function intersectSphere(sphere,plane,tolerance=1e-9) {
   if(r<=tolerance)return {kind:'point',center:origin,radius:0,area:0,perimeter:0};
   return {kind:'circle',center:origin,radius:r,area:Math.PI*r*r,perimeter:2*Math.PI*r,basis};
 }
-export function intersectCylinder(cylinder,plane,tolerance=1e-8,samples=180) {
+function circleChordInPlane(center,radius,plane,axis,tolerance=1e-8) {
+  const n=plane.normal,radial=sub3(n,scale3(axis,dot3(n,axis))),radialLength=norm3(radial);
+  if(radialLength<=tolerance)return null;
+  const offset=signedDistanceToPlane(center,plane)/radialLength;
+  if(Math.abs(offset)>radius+tolerance)return [];
+  const half=Math.sqrt(Math.max(0,radius*radius-offset*offset)),radialUnit=scale3(radial,1/radialLength),tangent=normalize3(cross3(axis,radialUnit));
+  const foot=sub3(center,scale3(radialUnit,offset));
+  if(half<=tolerance)return [foot];
+  return [sub3(foot,scale3(tangent,half)),add3(foot,scale3(tangent,half))];
+}
+function horizontalCircleChord(z,radius,plane,tolerance=1e-8) {
+  const n=plane.normal,normXY=Math.hypot(n.x,n.y),signed=n.z*z+plane.D;
+  if(normXY<=tolerance)return Math.abs(signed)<=tolerance?null:[];
+  const offset=signed/normXY;
+  if(Math.abs(offset)>radius+tolerance)return [];
+  const half=Math.sqrt(Math.max(0,radius*radius-offset*offset)),normal={x:n.x/normXY,y:n.y/normXY,z:0},tangent={x:-normal.y,y:normal.x,z:0};
+  const foot={x:-normal.x*offset,y:-normal.y*offset,z};
+  if(half<=tolerance)return [foot];
+  return [sub3(foot,scale3(tangent,half)),add3(foot,scale3(tangent,half))];
+}
+function curveResult(points,plane,reason='') {
+  const clean=unique(points,1e-7);
+  if(clean.length<3)return {kind:clean.length?'partial':'empty',vertices:clean,exact:false,reason};
+  const ordered=orderOnPlane(clean,plane);
+  return {kind:'curve',vertices:ordered,area:polygonArea(ordered),perimeter:perimeter(ordered),exact:false,approximation:'sampled-boundary'};
+}
+export function intersectCylinder(cylinder,plane,tolerance=1e-8,samples=360) {
   const r=cylinder.parameters?.r??cylinder.radius,h=cylinder.parameters?.h??cylinder.height;
-  const shift=cylinder.parameters?.shift||{x:0,y:0,z:h};
-  const axis=normalize3(shift),base=cylinder.parameters?.origin||{x:0,y:0,z:0},length=norm3(shift);
-  const n=plane.normal,axisDot=dot3(n,axis),signed=signedDistanceToPlane(base,plane);
+  if(!(r>0))throw new RangeError('Cylinder radius must be positive');
+  const shift=cylinder.parameters?.shift||{x:0,y:0,z:h},length=norm3(shift);
+  if(!(length>0))throw new RangeError('Cylinder axis length must be positive');
+  const axis=normalize3(shift),base=cylinder.parameters?.origin||{x:0,y:0,z:0},n=plane.normal,axisDot=dot3(n,axis),signed=signedDistanceToPlane(base,plane);
   if(Math.abs(Math.abs(axisDot)-1)<=tolerance) {
     const along=-signed/axisDot;
-    if(along< -tolerance||along>length+tolerance)return {kind:'empty'};
+    if(along< -tolerance||along>length+tolerance)return {kind:'empty',vertices:[],area:0,perimeter:0};
     const center=add3(base,scale3(axis,along));
-    return {kind:'circle',center,radius:r,area:Math.PI*r*r,perimeter:2*Math.PI*r};
+    return {kind:'circle',center,radius:r,area:Math.PI*r*r,perimeter:2*Math.PI*r,basis:planeLocalBasis(plane),exact:true};
   }
   if(Math.abs(axisDot)<=tolerance) {
     const radialDistance=Math.abs(signed);
-    if(radialDistance>r+tolerance)return {kind:'empty'};
+    if(radialDistance>r+tolerance)return {kind:'empty',vertices:[],area:0,perimeter:0};
     const halfWidth=Math.sqrt(Math.max(0,r*r-radialDistance*radialDistance)),width=2*halfWidth;
-    const center=sub3(base,scale3(n,signed)),chord=normalize3(cross3(axis,n)),low=add3(center,scale3(chord,-halfWidth)),high=add3(center,scale3(chord,halfWidth));
-    const vertices=[low,high,add3(high,shift),add3(low,shift)];
+    const radial=normalize3(sub3(n,scale3(axis,axisDot))),tangent=normalize3(cross3(axis,radial)),center=sub3(base,scale3(radial,signed));
+    const low=add3(center,scale3(tangent,-halfWidth)),high=add3(center,scale3(tangent,halfWidth)),vertices=[low,high,add3(high,shift),add3(low,shift)];
     return {kind:'rectangle',vertices,width,height:length,area:width*length,perimeter:2*(width+length),exact:true};
   }
   const seed=Math.abs(axis.x)<0.8?{x:1,y:0,z:0}:{x:0,y:1,z:0},radialU=normalize3(cross3(axis,seed)),radialV=normalize3(cross3(axis,radialU)),points=[];
   for(let i=0;i<samples;i++){
     const t=2*Math.PI*i/samples,radial=add3(scale3(radialU,r*Math.cos(t)),scale3(radialV,r*Math.sin(t)));
-    const denom=axisDot,along=-(dot3(n,add3(base,radial))+plane.D)/denom;
-    if(along>=-tolerance&&along<=norm3(shift)+tolerance)points.push(add3(add3(base,radial),scale3(axis,along)));
+    const along=-(dot3(n,add3(base,radial))+plane.D)/axisDot;
+    if(along>=-tolerance&&along<=length+tolerance)points.push(add3(add3(base,radial),scale3(axis,along)));
   }
-  if(points.length<3)return {kind:'partial',vertices:points,exact:false};
-  if(points.length<samples*.98)return {kind:'partial',vertices:points,exact:false,reason:'Плоскость пересекает боковую поверхность и одно из оснований'};
-  const area=polygonArea(points),perimeterValue=perimeter(points);
-  return {kind:'curve',vertices:points,area,perimeter:perimeterValue,exact:false};
+  for(const center of [base,add3(base,shift)])points.push(...(circleChordInPlane(center,r,plane,axis,tolerance)||[]));
+  return curveResult(points,plane,'Сечение аппроксимировано по боковой поверхности и хордам оснований');
 }
-export function intersectCone(cone,plane,tolerance=1e-8,samples=240) {
+export function intersectCone(cone,plane,tolerance=1e-8,samples=360) {
   const r=cone.parameters?.r??cone.radius,h=cone.parameters?.h??cone.height,top=cone.parameters?.topRadius??0;
-  const points=[],slope=(top-r)/h,n=plane.normal;
+  if(!(r>0)||!(h>0)||top<0||top>=r)throw new RangeError('Invalid cone dimensions');
+  const n=plane.normal,nxy=Math.hypot(n.x,n.y),slope=(top-r)/h;
+  if(nxy<=tolerance) {
+    const z=-plane.D/n.z;
+    if(z< -tolerance||z>h+tolerance)return {kind:'empty',vertices:[],area:0,perimeter:0};
+    const radius=r+slope*z;
+    if(radius<=tolerance)return {kind:'point',center:{x:0,y:0,z},radius:0,area:0,perimeter:0};
+    return {kind:'circle',center:{x:0,y:0,z},radius,area:Math.PI*radius*radius,perimeter:2*Math.PI*radius,basis:planeLocalBasis(plane),exact:true};
+  }
+  const offset=plane.D/nxy;
+  if(Math.abs(n.z)<=tolerance) {
+    const distance=Math.abs(offset);
+    if(distance>r+tolerance)return {kind:'empty',vertices:[],area:0,perimeter:0};
+    const ex={x:n.x/nxy,y:n.y/nxy,z:0},ey={x:-ex.y,y:ex.x,z:0},foot=scale3(ex,-offset);
+    const baseHalf=Math.sqrt(Math.max(0,r*r-distance*distance)),baseA=add3(foot,scale3(ey,-baseHalf)),baseB=add3(foot,scale3(ey,baseHalf));
+    let vertices,topDistance=distance;
+    if(top>0&&distance<=top+tolerance) {
+      const topHalf=Math.sqrt(Math.max(0,top*top-distance*distance)),topA={x:foot.x-ey.x*topHalf,y:foot.y-ey.y*topHalf,z:h},topB={x:foot.x+ey.x*topHalf,y:foot.y+ey.y*topHalf,z:h};
+      vertices=[baseA,baseB,topB,topA];
+    } else {
+      const z=top===0?h:Math.min(h,Math.max(0,(r-distance)/(-slope)));
+      const apex={x:foot.x,y:foot.y,z};
+      vertices=[baseA,baseB,apex];
+    }
+    const ordered=vertices;
+    return {kind:'polygon',vertices:ordered,area:polygonArea(ordered),perimeter:perimeter(ordered),exact:true};
+  }
+  const points=[];
   for(let i=0;i<samples;i++){
-    const t=2*Math.PI*i/samples,denom=n.z+slope*(n.x*Math.cos(t)+n.y*Math.sin(t));
+    const t=2*Math.PI*i/samples,radial=n.x*Math.cos(t)+n.y*Math.sin(t),denom=n.z+slope*radial;
     if(Math.abs(denom)<=tolerance)continue;
-    const z=-(plane.D+r*(n.x*Math.cos(t)+n.y*Math.sin(t)))/denom;
+    const z=-(plane.D+r*radial)/denom;
     if(z>=-tolerance&&z<=h+tolerance){const radius=r+slope*z;points.push({x:radius*Math.cos(t),y:radius*Math.sin(t),z});}
   }
-  if(points.length<3)return {kind:points.length?'partial':'empty',vertices:points,exact:false};
-  if(points.length<samples*.98)return {kind:'partial',vertices:points,exact:false,reason:'Секущая плоскость ограничивает боковую поверхность и основание'};
-  return {kind:'curve',vertices:points,area:polygonArea(points),perimeter:perimeter(points),exact:false};
+  points.push(...(horizontalCircleChord(0,r,plane,tolerance)||[]));
+  points.push(...(horizontalCircleChord(h,top,plane,tolerance)||[]));
+  return curveResult(points,plane,'Сечение аппроксимировано по образующим и хордам оснований');
 }
 export function intersectCurvedSolid(solid,plane,options={}) {
   if(solid.kind==='sphere')return intersectSphere(solid,plane,options.tolerance);
