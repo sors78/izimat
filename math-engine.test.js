@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculate, solveEquation, solveLinearSystem, formatNumber } from './math-engine.js';
+import { calculate, solveEquation, solveLinearSystem, formatNumber, formatMathNotation, stringifyAst, differentiate, evaluateDerivative, integrateDefinite } from './math-engine.js';
 
 const near = (a,b,tol=1e-8) => assert.ok(Math.abs(a-b) < tol, `${a} is not near ${b}`);
 
@@ -104,11 +104,69 @@ test('polynomial expressions up to degree twelve are supported', () => {
   near(r.roots[1], 2, 1e-6);
 });
 
-import { differentiate, evaluateDerivative, integrateDefinite } from './math-engine.js';
 test('symbolic derivatives and definite integration',()=>{
   near(evaluateDerivative('x^3+2*x',2),14);
   near(evaluateDerivative('sin(x)',0),1);
   near(integrateDefinite('x^2',0,3),9,1e-7);
   near(integrateDefinite('sin(x)',0,Math.PI),2,1e-7);
   assert.ok(differentiate('x^2').type==='binary');
+});
+
+
+test('arbitrary subscript logarithms are parsed and evaluated in expressions and equations', () => {
+  near(calculate('log₅(25)'), 2);
+  near(calculate('LOG₅(125)'), 3);
+  near(calculate('2^(log₅(25))'), 4);
+  near(calculate('log_7(343)'), 3);
+  const r = solveEquation('x^(log₅(125)) = 8');
+  assert.equal(r.kind, 'roots');
+  near(r.roots[0], 2);
+});
+
+test('symbolic derivatives respect angle mode and logarithm bases', () => {
+  near(evaluateDerivative('sin(x)', 30, {angleMode:'deg'}), Math.cos(Math.PI/6)*Math.PI/180, 1e-10);
+  near(evaluateDerivative('cos(x)', 60, {angleMode:'deg'}), -Math.sin(Math.PI/3)*Math.PI/180, 1e-10);
+  near(evaluateDerivative('logbase(x;2)', 4), 1/(4*Math.LN2), 1e-10);
+  near(evaluateDerivative('log₅(x)', 25), 1/(25*Math.log(5)), 1e-10);
+  near(evaluateDerivative('log(x; x+1)', 2), 0.26368727633117056, 1e-10);
+  near(evaluateDerivative('root(x;3)', 8), 1/12, 1e-10);
+  near(evaluateDerivative('root(x;3)', -8), 1/12, 1e-10);
+});
+
+test('display math notation converts internal syntax without altering compound exponents', () => {
+  assert.equal(formatMathNotation('log_5(25) + root(27;3) + x^2 + x^(-3)'), 'log₅(25) + ³√(27) + x² + x⁻³');
+  assert.equal(formatMathNotation('x^(5-log₂(8)+7)'), 'x^(5-log₂(8)+7)');
+  assert.equal(formatMathNotation('logbase(8;2) + pi*x'), 'log₂(8) + π · x');
+  assert.equal(formatMathNotation('log_5(25) + LOG_12(144)'), 'log₅(25) + log₁₂(144)');
+});
+
+test('definite integration validates controls and rejects sampled singularities', () => {
+  assert.throws(() => integrateDefinite('x', 0, 1, {tolerance:0}), /Точность/);
+  assert.throws(() => integrateDefinite('x', 0, 1, {maxDepth:0}), /Глубина/);
+  assert.throws(() => integrateDefinite('1/x', -1, 1), /Деление на ноль|не определена/);
+  near(integrateDefinite('x^2', 3, 0), -9, 1e-7);
+});
+
+test('derivative AST can be rendered as readable math syntax',()=>{
+  const rendered=formatMathNotation(stringifyAst(differentiate('x^2 + 3*x')));
+  assert.ok(rendered.includes('x'));
+  assert.ok(rendered.includes('3'));
+});
+
+test('root degree must be an integer and real-domain boundaries are enforced',()=>{
+  assert.throws(()=>calculate('root(16;2.5)'),/целым числом/);
+  assert.throws(()=>calculate('root(16;0)'),/не может быть равна нулю/);
+  assert.throws(()=>calculate('root(-16;2)'),/отрицательного числа/);
+  near(calculate('root(-27;3)'),-3);
+});
+
+test('inverse trigonometry and derivative rules',()=>{
+  near(calculate('asin(1)'),Math.PI/2);
+  near(calculate('acos(1)'),0);
+  near(calculate('atan(1)'),Math.PI/4);
+  assert.throws(()=>calculate('asin(1.01)'),/только при/);
+  near(evaluateDerivative('exp(x)',0),1);
+  near(evaluateDerivative('cosh(x)',0),0);
+  near(evaluateDerivative('sinh(x)',0),1);
+  near(evaluateDerivative('tanh(x)',0),1);
 });
