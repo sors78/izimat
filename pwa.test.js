@@ -11,22 +11,49 @@ const read = name => readFileSync(resolve(root, name), 'utf8');
 test('PWA manifest is valid JSON and references existing app icons', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   assert.equal(manifest.name, 'izimat — математика 7–11');
+  assert.equal(manifest.short_name, 'izimat');
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.scope, './');
   assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.theme_color, '#101114');
   assert.equal(manifest.orientation, 'any');
-  assert.ok(manifest.icons.length >= 3);
-  for (const icon of manifest.icons) assert.ok(existsSync(resolve(root, icon.src.replace(/^\.\//, ''))), `${icon.src} exists`);
+  assert.ok(manifest.icons.some(icon => icon.purpose === 'maskable'));
+  assert.ok(manifest.icons.some(icon => icon.sizes === '192x192'));
+  assert.ok(manifest.icons.some(icon => icon.sizes === '512x512'));
+  for (const icon of manifest.icons) {
+    assert.ok(existsSync(resolve(root, icon.src.replace(/^\.\//, ''))), `${icon.src} exists`);
+  }
 });
 
-test('Workbox service worker precaches runtime assets and waits for user-approved activation', () => {
+test('PWA entry points use relative URLs and preserve the GitHub Pages base path', () => {
+  const html = read('index.html');
+  const config = read('vite.config.js');
+  assert.match(html, /href="\.\/manifest\.webmanifest"/);
+  assert.match(html, /src="\.\/app\.js"/);
+  assert.ok(config.includes("base: '/izimat/'"));
+  assert.ok(config.includes("filename: 'sw.js'"));
+  assert.ok(read('app.js').startsWith("import './pwa-register.js';"));
+});
+
+test('Workbox precaches the production shell and all eligible lazy JS/CSS assets', () => {
   const sw = read('src/sw.js');
   const config = read('vite.config.js');
   assert.ok(sw.includes('precacheAndRoute(self.__WB_MANIFEST)'));
   assert.ok(sw.includes('cleanupOutdatedCaches()'));
-  assert.ok(sw.includes("event.data.type === 'SKIP_WAITING'"));
   assert.ok(config.includes("globPatterns: ['**/*.{html,js,css,svg,png,webmanifest,woff2,ttf}']"));
-  assert.ok(config.includes("registerType: 'prompt'"));
+  assert.ok(config.includes('maximumFileSizeToCacheInBytes: 8 * 1024 * 1024'));
+  assert.ok(config.includes("strategies: 'injectManifest'"));
+});
+
+test('service worker cache namespace is versioned and update activation is explicit', () => {
+  const sw = read('src/sw.js');
+  const register = read('pwa-register.js');
+  assert.match(sw, /setCacheNameDetails\(\{[\s\S]*prefix:\s*'izimat'[\s\S]*precache:\s*'precache'[\s\S]*suffix:\s*'3\.0\.0'/);
+  assert.ok(sw.includes("event.data.type === 'SKIP_WAITING'"));
+  assert.ok(register.includes("registerType") === false); // registration policy is configured in Vite.
+  assert.ok(register.includes('onNeedRefresh'));
+  assert.ok(register.includes('updateSW(true)'));
+  assert.ok(read('vite.config.js').includes("registerType: 'prompt'"));
 });
 
 test('navigation tabs map to existing views, including calculus and geometry', () => {
@@ -83,7 +110,6 @@ test('mobile and tablet responsive breakpoints exist', () => {
   assert.match(css, /@media\s*\(min-width:\s*651px\)/);
 });
 
-
 test('all multi-example bindings use querySelectorAll and cannot abort app bootstrap', () => {
   const app = read('app.js');
   assert.ok(app.includes("$$('[data-derivative-example]').forEach"));
@@ -108,7 +134,6 @@ test('release metadata and Workbox offline service worker are 3.0.0', () => {
   assert.ok(read('src/sw.js').includes('cleanupOutdatedCaches'));
 });
 
-
 test('all solver keyboards expose x and expression-power insertion', () => {
   const app = read('app.js');
   assert.match(app, /\['x','x','utility'\]/);
@@ -122,7 +147,6 @@ test('calculator power key inserts an editable exponent expression', () => {
   assert.match(app, /insertAtCursor\('\^\(\)'\)/);
   assert.match(read('index.html'), /data-insert="x"/);
 });
-
 
 test('equation solver handles a variable raised to a logarithmic expression', () => {
   const result = solveEquation('x^(log_5(125)) = 8');
