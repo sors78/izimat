@@ -20,6 +20,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./stereometry.css">
   <title>izimat</title>
 </head>
 <body>
@@ -163,7 +164,7 @@
           <article class="panel formula-card"><span class="formula-category">СТЕПЕНИ</span><h2>Свойства степеней</h2><div class="formula">aᵐ · aⁿ = aᵐ⁺ⁿ</div><div class="formula">aᵐ : aⁿ = aᵐ⁻ⁿ</div><div class="formula">(aᵐ)ⁿ = aᵐⁿ</div><div class="formula">(ab)ⁿ = aⁿbⁿ</div><div class="formula">a⁰ = 1, a ≠ 0</div></article>
           <article class="panel formula-card"><span class="formula-category">КОРНИ</span><h2>Арифметический корень</h2><div class="formula">ⁿ√(ab) = ⁿ√a · ⁿ√b</div><div class="formula">ⁿ√(a/b) = ⁿ√a / ⁿ√b</div><div class="formula">ⁿ√(aᵐ) = aᵐ/ⁿ</div><p class="formula-note">Для чётного корня подкоренное выражение должно быть неотрицательным.</p></article>
           <article class="panel formula-card"><span class="formula-category">ЛОГАРИФМЫ</span><h2>Свойства логарифмов</h2><div class="formula">logₐ(xy) = logₐx + logₐy</div><div class="formula">logₐ(x/y) = logₐx − logₐy</div><div class="formula">logₐ(xʳ) = r · logₐx</div><div class="formula">logₐb = ln b / ln a</div><p class="formula-note">a > 0, a ≠ 1; аргумент логарифма строго больше нуля.</p></article>
-          <article class="panel formula-card"><span class="formula-category">КВАДРАТНЫЕ УРАВНЕНИЯ</span><h2>Дискриминант</h2><div class="formula">ax² + bx + c = 0</div><div class="formula">D = b² − 4ac</div><div class="formula">x₁,₂ = (−b ± √D) / 2a</div><p class="formula-note">D > 0 — два корня; D = 0 — один; D < 0 — нет действительных корней.</p></article>
+          <article class="panel formula-card"><span class="formula-category">КВАДРАТНЫЕ УРАВНЕНИЯ</span><h2>Дискриминант</h2><div class="formula">ax² + bx + c = 0</div><div class="formula">D = b² − 4ac</div><div class="formula">x₁,₂ = (−b ± √D) / 2a</div><p class="formula-note">D &gt; 0 — два корня; D = 0 — один; D &lt; 0 — нет действительных корней.</p></article>
           <article class="panel formula-card"><span class="formula-category">ФОРМУЛЫ СОКРАЩЁННОГО УМНОЖЕНИЯ</span><h2>Тождества</h2><div class="formula">(a + b)² = a² + 2ab + b²</div><div class="formula">(a − b)² = a² − 2ab + b²</div><div class="formula">a² − b² = (a − b)(a + b)</div><div class="formula">(a ± b)³ = a³ ± 3a²b + 3ab² ± b³</div></article>
           <article class="panel formula-card"><span class="formula-category">ПОСЛЕДОВАТЕЛЬНОСТИ</span><h2>Прогрессии</h2><div class="formula">aₙ = a₁ + (n − 1)d</div><div class="formula">Sₙ = (a₁ + aₙ)n / 2</div><div class="formula">bₙ = b₁ · qⁿ⁻¹</div><div class="formula">Sₙ = b₁(qⁿ − 1) / (q − 1)</div></article>
           <article class="panel formula-card"><span class="formula-category">ФУНКЦИИ</span><h2>Базовые графики</h2><div class="formula">y = kx + b — линейная</div><div class="formula">y = ax² + bx + c — квадратичная</div><div class="formula">y = aˣ — показательная</div><div class="formula">y = logₐx — логарифмическая</div><p class="formula-note">Построение графиков будет добавлено отдельным модулем.</p></article>
@@ -222,6 +223,8 @@
         </div>
         <div class="info-strip"><span class="info-icon">i</span><p><strong>Границы вычислений.</strong> Построения, измерения и формульные расчёты выполняются алгоритмически. Стереометрические вычисления доступны в решателе задач; интерактивная плоскость и графики работают в 2D. Приложение не доказывает произвольные геометрические теоремы.</p></div>
       </section>
+      <section class="view" id="view-spatial" aria-labelledby="spatial-title"><div id="spatial-tools-root"></div></section>
+      <section class="view" id="view-stereometry" aria-labelledby="stereometry-title"><div class="section-heading"><div><p class="eyebrow">IZIMAT PRO · ПРОСТРАНСТВЕННАЯ ГЕОМЕТРИЯ</p><h1 id="stereometry-title">Стереометрия</h1></div></div><div id="stereometry-root"></div></section>
       <section class="view" id="view-settings" aria-labelledby="settings-title">
         <div class="section-heading"><div><p class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</p><h1 id="settings-title">Настройки</h1></div></div>
         <div class="settings-grid">
@@ -233,16 +236,18 @@
     </main>
 
     <nav class="main-nav" aria-label="Разделы приложения">
-      <button class="nav-tab active" data-view="calc"><span class="nav-icon">⌗</span><span>Калькулятор</span></button>
-      <button class="nav-tab" data-view="equations"><span class="nav-icon">x²</span><span>Уравнения</span></button>
-      <button class="nav-tab" data-view="systems"><span class="nav-icon">⎧</span><span>Системы</span></button>
-      <button class="nav-tab" data-view="calculus"><span class="nav-icon">∫</span><span>Анализ</span></button>
-      <button class="nav-tab" data-view="reference"><span class="nav-icon">▤</span><span>Формулы</span></button>
-      <button class="nav-tab" data-view="geometry"><span class="nav-icon">△</span><span>Геометрия</span></button>
-      <button class="nav-tab" data-view="settings"><span class="nav-icon">⚙</span><span>Настройки</span></button>
+      <button type="button" class="nav-tab active" data-view="calc" aria-controls="view-calc" aria-current="page"><span class="nav-icon">⌗</span><span>Калькулятор</span></button>
+      <button type="button" class="nav-tab" data-view="equations" aria-controls="view-equations"><span class="nav-icon">x²</span><span>Уравнения</span></button>
+      <button type="button" class="nav-tab" data-view="systems" aria-controls="view-systems"><span class="nav-icon">⎧</span><span>Системы</span></button>
+      <button type="button" class="nav-tab" data-view="calculus" aria-controls="view-calculus"><span class="nav-icon">∫</span><span>Анализ</span></button>
+      <button type="button" class="nav-tab" data-view="reference" aria-controls="view-reference"><span class="nav-icon">▤</span><span>Формулы</span></button>
+      <button type="button" class="nav-tab" data-view="geometry" aria-controls="view-geometry"><span class="nav-icon">△</span><span>Геометрия</span></button>
+      <button type="button" class="nav-tab" data-view="spatial" aria-controls="view-spatial"><span class="nav-icon">∥</span><span>Прямые</span></button>
+      <button type="button" class="nav-tab" data-view="stereometry" aria-controls="view-stereometry"><span class="nav-icon">◇</span><span>Стереометрия</span></button>
+      <button type="button" class="nav-tab" data-view="settings" aria-controls="view-settings"><span class="nav-icon">⚙</span><span>Настройки</span></button>
     </nav>
 
-    <footer class="app-footer"><span>IZIMAT <b>v2.0.3</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
+    <footer class="app-footer"><span>IZIMAT <b>v3.0.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -250,9 +255,9 @@
     <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="about-title">
       <button id="close-about" class="modal-close" aria-label="Закрыть">×</button>
       <div class="brand-mark large"><span></span><span></span><span></span></div>
-      <p class="eyebrow">ВЕРСИЯ 2.0.3</p><h2 id="about-title">izimat</h2>
-      <p>Школьный математический калькулятор для iPhone и iPad. Вычисления и решение задач выполняются прямо на устройстве. После первой загрузки приложение доступно офлайн.</p>
-      <div class="about-list"><span>✓ Без регистрации</span><span>✓ Без внешних библиотек</span><span>✓ История хранится на устройстве</span><span>✓ Поддержка iOS и iPadOS</span></div>
+      <p class="eyebrow">ВЕРСИЯ 3.0.0</p><h2 id="about-title">izimat</h2>
+      <p>Математическая платформа с алгеброй, анализом, планиметрией и интерактивной 3D-стереометрией. Вычисления выполняются на устройстве; после загрузки доступен офлайн-режим.</p>
+      <div class="about-list"><span>✓ Без регистрации</span><span>✓ Локальные математические движки</span><span>✓ История хранится на устройстве</span><span>✓ Поддержка iOS и iPadOS</span></div>
       <p class="about-note">Это учебный инструмент, а не универсальная CAS-система. Численные корни и определённые интегралы вычисляются приближённо; проверяйте область определения и подстановку в исходную задачу.</p>
     </div>
   </div>

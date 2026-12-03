@@ -1,3 +1,4 @@
+import './pwa-register.js';
 import { calculate, solveEquation, solveLinearSystem, formatNumber, formatMathNotation, differentiate, integrateDefinite, evaluateDerivative, stringifyAst } from './math-engine.js';
 import { triangle as solveTriangleGeometry, coordinateGeometry, vectorGeometry, solidGeometry } from './geometry-engine.js';
 
@@ -20,17 +21,34 @@ function showToast(message) {
   const node = $('#toast'); node.textContent = message; node.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('show'), 1900);
 }
-function setView(name) {
+let stereometryMountPromise = null;
+let spatialToolsMountPromise = null;
+function setView(name, { syncHash = true, scroll = true } = {}) {
+  const target = $$('.view').find(section => section.id === `view-${name}`);
+  const targetTab = $$('.nav-tab').find(button => button.dataset.view === name);
+  if (!target || !targetTab) return false;
   $$('.nav-tab').forEach(button => {
-    const active = button.dataset.view === name;
+    const active = button === targetTab;
     button.classList.toggle('active', active);
-    button.setAttribute('aria-current', active ? 'page' : 'false');
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   });
-  $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${name}`));
+  $$('.view').forEach(section => section.classList.toggle('active', section === target));
   const hash = name === 'calc' ? '#calc' : `#${name}`;
-  if (location.hash !== hash) history.replaceState(null, '', hash);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (syncHash && location.hash !== hash) history.replaceState(null, '', hash);
+  if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
   if (name === 'settings') renderSettings();
+  if (name === 'spatial' && !spatialToolsMountPromise) {
+    spatialToolsMountPromise = import('./spatial-tools-ui.js').then(({ mountSpatialTools }) => {
+      mountSpatialTools($('#spatial-tools-root'));
+    }).catch(error => { spatialToolsMountPromise = null; showToast('Не удалось загрузить инструменты прямых и плоскостей: ' + error.message); });
+  }
+  if (name === 'stereometry' && !stereometryMountPromise) {
+    stereometryMountPromise = import('./stereometry-ui.js').then(({ mountStereometry }) => {
+      mountStereometry($('#stereometry-root'));
+    }).catch(error => { stereometryMountPromise = null; showToast('Не удалось загрузить 3D-модуль: ' + error.message); });
+  }
+  return true;
 }
 function insertAtCursor(text) {
   const input = $('#expression');
@@ -533,13 +551,11 @@ $('#about-btn').addEventListener('click',()=>{modal.hidden=false;$('#close-about
 $('#close-about').addEventListener('click',()=>{modal.hidden=true;});
 modal.addEventListener('click',event=>{if(event.target===modal)modal.hidden=true;});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')modal.hidden=true;});
-// Install the offline worker. It is intentionally same-origin and dependency-free.
-if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) {
-  window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));
-}
+// Service Worker registration is injected by vite-plugin-pwa during production build.
 
 renderHistory();
 try { calculateCurrent(); } catch {}
 const initialView=location.hash.replace('#','');
-if(['equations','systems','calculus','reference','geometry','settings'].includes(initialView))setView(initialView);
+const knownViews=$$('.nav-tab').map(button=>button.dataset.view);
+setView(knownViews.includes(initialView)?initialView:'calc',{syncHash:true,scroll:false});
 renderSettings();

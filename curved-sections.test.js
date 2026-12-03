@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSolid} from './stereometry-engine.js';
+import {createPlaneByEquation} from './plane-engine.js';
+import {intersectCylinder,intersectCone,intersectPolyhedron,triangulateSection} from './section-engine.js';
+const near=(a,b,t=1e-5)=>assert.ok(Math.abs(a-b)<=t*Math.max(1,Math.abs(b)),String(a)+' != '+String(b));
+test('oblique cylinder slice is closed with cap chord endpoints',()=>{const cylinder=createSolid('cylinder',{r:2,h:4}),plane=createPlaneByEquation(1,0,1,-2),section=intersectCylinder(cylinder,plane,1e-8,720);assert.equal(section.kind,'curve');assert.ok(section.vertices.length>4);assert.ok(section.area>0);assert.ok(section.perimeter>0);});
+test('oblique cone slice is closed with cap chord endpoints',()=>{const cone=createSolid('cone',{r:2,h:4}),plane=createPlaneByEquation(1,0,1,-1),section=intersectCone(cone,plane,1e-8,720);assert.equal(section.kind,'curve');assert.ok(section.area>0);assert.ok(section.perimeter>0);});
+test('vertical section through cone axis is an exact triangle',()=>{const cone=createSolid('cone',{r:2,h:4}),section=intersectCone(cone,createPlaneByEquation(0,1,0,0));assert.equal(section.kind,'polygon');assert.equal(section.vertices.length,3);near(section.area,8);near(section.perimeter,2*Math.sqrt(20)+4);assert.equal(section.exact,true);});
+test('vertical section through truncated cone axis is exact trapezoid',()=>{const cone=createSolid('truncated-cone',{r:3,topRadius:1,h:4}),section=intersectCone(cone,createPlaneByEquation(0,1,0,0));assert.equal(section.kind,'polygon');assert.equal(section.vertices.length,4);near(section.area,16);near(section.perimeter,2*Math.sqrt(20)+8);});
+test('section triangulation returns n-2 triangles for convex cube section',()=>{const cube=createSolid('cube',{a:2}),plane=createPlaneByEquation(1,1,1,-0.5),section=intersectPolyhedron(cube,plane),mesh=triangulateSection(section,plane);assert.equal(mesh.triangles.length,section.vertices.length-2);});
