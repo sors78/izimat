@@ -31,7 +31,7 @@ export class Geometry3DRenderer {
     const positions=[];for(const face of model.faces||[]){for(let i=1;i<face.length-1;i++){for(const id of [face[0],face[i],face[i+1]]){const p=model.vertices[id];positions.push(p.x,p.y,p.z);}}}
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();
     const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xf28a3a,metalness:.08,roughness:.48,side:THREE.DoubleSide}));
-    const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,1),new THREE.LineBasicMaterial({color:0x282b31,linewidth:1}));
+    const edgePositions=[];for(const [a,b] of model.edges){const p=model.vertices[a],q=model.vertices[b];edgePositions.push(p.x,p.y,p.z,q.x,q.y,q.z);}const edgeGeometry=new THREE.BufferGeometry();edgeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(edgePositions,3));const edges=new THREE.LineSegments(edgeGeometry,new THREE.LineBasicMaterial({color:0x282b31,linewidth:1}));
     const group=new THREE.Group();group.add(mesh,edges);
     const vertexPositions=(model.vertices||[]).flatMap(p=>[p.x,p.y,p.z]),vg=new THREE.BufferGeometry();vg.setAttribute('position',new THREE.Float32BufferAttribute(vertexPositions,3));
     group.add(new THREE.Points(vg,new THREE.PointsMaterial({color:0x22252b,size:.075,sizeAttenuation:true})));
@@ -42,7 +42,7 @@ export class Geometry3DRenderer {
     if(model.kind==='sphere')geometry=new THREE.SphereGeometry(p.r||1,48,32);
     else if(model.kind==='cylinder')geometry=new THREE.CylinderGeometry(p.r||1,p.r||1,p.h||2,48,1,false);
     else geometry=new THREE.CylinderGeometry(p.topRadius||0,p.r||1,p.h||2,48,1,false);
-    geometry.rotateX(Math.PI/2);
+    geometry.rotateX(Math.PI/2);if(model.kind!=='sphere')geometry.translate(0,0,(p.h||2)/2);
     const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xf28a3a,roughness:.5,metalness:.05,side:THREE.DoubleSide}));
     const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),new THREE.LineBasicMaterial({color:0x33363d}));
     mesh.userData={selectable:true,kind:'surface',model};this.objects=[mesh];const g=new THREE.Group();g.add(mesh,edges);return g;
@@ -64,7 +64,7 @@ export class Geometry3DRenderer {
     this.clearSection();if(!section)return;
     const points=section.vertices||[];
     if(section.kind==='circle'&&section.center){
-      const curve=[];for(let i=0;i<=128;i++){const t=2*Math.PI*i/128;curve.push(new THREE.Vector3(section.center.x+section.radius*Math.cos(t),section.center.y+section.radius*Math.sin(t),section.center.z));}
+      const curve=[],u=section.basis?.u||{x:1,y:0,z:0},v=section.basis?.v||{x:0,y:1,z:0};for(let i=0;i<=128;i++){const t=2*Math.PI*i/128;curve.push(new THREE.Vector3(section.center.x+section.radius*(u.x*Math.cos(t)+v.x*Math.sin(t)),section.center.y+section.radius*(u.y*Math.cos(t)+v.y*Math.sin(t)),section.center.z+section.radius*(u.z*Math.cos(t)+v.z*Math.sin(t))));}
       const g=new THREE.BufferGeometry().setFromPoints(curve);this.sectionObject=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x24b58a,linewidth:3}));
     }else if(points.length>=2){
       const vectors=points.map(p=>new THREE.Vector3(p.x,p.y,p.z));
