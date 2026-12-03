@@ -1,4 +1,4 @@
-const CACHE_NAME = 'izimat-shell-v2.0.0-rc1';
+const CACHE_NAME = 'izimat-shell-v2.0.0';
 const APP_SHELL = [
   './',
   './index.html',
