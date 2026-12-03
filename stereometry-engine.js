@@ -4,7 +4,6 @@ const positive=(v,n)=>{if(!Number.isFinite(v)||v<=0)throw new RangeError(n+' mus
 const dist=(a,b)=>norm3(sub3(a,b));
 const uniqueEdges=faces=>{const m=new Map();faces.forEach(f=>{for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length],k=a<b?a+':'+b:b+':'+a;m.set(k,a<b?[a,b]:[b,a]);}});return [...m.values()];};
 const polygonArea3=(vertices,ids)=>{const o=vertices[ids[0]];let sum={x:0,y:0,z:0};for(let i=1;i<ids.length-1;i++)sum=add3(sum,cross3(sub3(vertices[ids[i]],o),sub3(vertices[ids[i+1]],o)));return norm3(sum)/2;};
-const faceCentroid=(vertices,ids)=>ids.reduce((s,i)=>add3(s,vertices[i]),{x:0,y:0,z:0}) .__dummy || ids.reduce((s,i)=>add3(s,vertices[i]),{x:0,y:0,z:0});
 function orderedFace(vertices,ids,normal) {
   const center=scale3(ids.reduce((s,i)=>add3(s,vertices[i]),{x:0,y:0,z:0}),1/ids.length);
   const axis=Math.abs(normal.x)<0.8?{x:1,y:0,z:0}:{x:0,y:1,z:0};
@@ -100,23 +99,23 @@ function regularPolyhedron(type,a) {
 }
 export function createSolid(type,params={}) {
   const p=params;
-  if(type==='cube') {const a=positive(p.a??1,'Edge');return createCustomPrism([{x:-a/2,y:-a/2,z:-a/2},{x:a/2,y:-a/2,z:-a/2},{x:a/2,y:a/2,z:-a/2},{x:-a/2,y:a/2,z:-a/2}],{x:0,y:0,z:a});}
-  if(type==='cuboid') {const a=positive(p.a??2,'Length'),b=positive(p.b??1.5,'Width'),c=positive(p.c??1,'Height');return createCustomPrism([{x:-a/2,y:-b/2,z:-c/2},{x:a/2,y:-b/2,z:-c/2},{x:a/2,y:b/2,z:-c/2},{x:-a/2,y:b/2,z:-c/2}],{x:0,y:0,z:c});}
-  if(type==='prism-triangle')return regularPrism(3,p.a??1,p.h??2);
-  if(type==='prism-square')return regularPrism(4,p.a??1,p.h??2);
-  if(type==='prism-hexagon')return regularPrism(6,p.a??1,p.h??2);
-  if(type==='prism')return regularPrism(p.n??5,p.a??1,p.h??2);
-  if(type==='pyramid-triangle')return regularPyramid(3,p.a??1,p.h??2);
-  if(type==='pyramid-square')return regularPyramid(4,p.a??1,p.h??2);
-  if(type==='pyramid')return regularPyramid(p.n??5,p.a??1,p.h??2);
+  if(type==='cube') {const a=positive(p.a??1,'Edge'),m=createCustomPrism([{x:-a/2,y:-a/2,z:-a/2},{x:a/2,y:-a/2,z:-a/2},{x:a/2,y:a/2,z:-a/2},{x:-a/2,y:a/2,z:-a/2}],{x:0,y:0,z:a});m.type='cube';m.parameters={a};return m;}
+  if(type==='cuboid') {const a=positive(p.a??2,'Length'),b=positive(p.b??1.5,'Width'),c=positive(p.c??1,'Height'),m=createCustomPrism([{x:-a/2,y:-b/2,z:-c/2},{x:a/2,y:-b/2,z:-c/2},{x:a/2,y:b/2,z:-c/2},{x:-a/2,y:b/2,z:-c/2}],{x:0,y:0,z:c});m.type='cuboid';m.parameters={a,b,c};return m;}
+  if(type==='prism-triangle'){const m=regularPrism(3,p.a??1,p.h??2);m.type=type;return m;}
+  if(type==='prism-square'){const m=regularPrism(4,p.a??1,p.h??2);m.type=type;return m;}
+  if(type==='prism-hexagon'){const m=regularPrism(6,p.a??1,p.h??2);m.type=type;return m;}
+  if(type==='prism'){const m=regularPrism(p.n??5,p.a??1,p.h??2);m.type=type;return m;}
+  if(type==='pyramid-triangle'){const m=regularPyramid(3,p.a??1,p.h??2);m.type=type;return m;}
+  if(type==='pyramid-square'){const m=regularPyramid(4,p.a??1,p.h??2);m.type=type;return m;}
+  if(type==='pyramid'){const m=regularPyramid(p.n??5,p.a??1,p.h??2);m.type=type;return m;}
   if(type==='pyramid-frustum')return frustumPyramid(p.n??4,p.a??2,p.b??1,p.h??2);
   if(['tetrahedron','octahedron','icosahedron','dodecahedron'].includes(type))return regularPolyhedron(type,p.a??1);
   if(['cylinder','oblique-cylinder','cone','truncated-cone','sphere'].includes(type)) {
     const r=positive(p.r??1,'Radius'),h=p.h==null?2:positive(p.h,'Height');
     if(type==='sphere')return {type,kind:'sphere',parameters:{r},vertices:[],edges:[],faces:[],properties:{volume:4*Math.PI*r**3/3,surface:4*Math.PI*r*r,radius:r}};
     if(type==='cylinder'||type==='oblique-cylinder') {
-      const shift=p.shift||{x:0,y:0,z:h};const slant=norm3(shift),volume=Math.PI*r*r*Math.abs(shift.z);
-      return {type,kind:'cylinder',parameters:{r,h,shift},vertices:[],edges:[],faces:[],properties:{volume,surface:2*Math.PI*r*r+2*Math.PI*r*slant,lateral:2*Math.PI*r*slant,radius:r,height:Math.abs(shift.z),axisLength:slant}};
+      const shift=p.shift||{x:0,y:0,z:h};const slant=norm3(shift);if(Math.abs(shift.z)<=1e-10)throw new RangeError('Cylinder translation must separate its parallel bases');const volume=Math.PI*r*r*Math.abs(shift.z);let lateral=0;const samples=2048;for(let i=0;i<samples;i++){const t=2*Math.PI*(i+.5)/samples,projection=-shift.x*Math.sin(t)+shift.y*Math.cos(t);lateral+=r*Math.sqrt(Math.max(0,slant*slant-projection*projection))*2*Math.PI/samples;}
+      return {type,kind:'cylinder',parameters:{r,h,shift},vertices:[],edges:[],faces:[],properties:{volume,surface:2*Math.PI*r*r+lateral,lateral,radius:r,height:Math.abs(shift.z),axisLength:slant}};
     }
     const top=type==='truncated-cone'?(p.topRadius??r/2):0;
     if(top<0||top>=r)throw new RangeError('Top radius must be non-negative and smaller than base radius');
