@@ -39,7 +39,7 @@ export function mountStereometry(host) {
   '<aside class="stereo-properties"><h3>Свойства модели</h3><div id="stereo-metrics" class="stereo-metrics"></div><div class="stereo-subheading">Топология</div><div id="stereo-topology" class="stereo-topology">—</div><div class="stereo-subheading">Последние проекты</div><div id="stereo-recent-projects" class="stereo-recent-projects"></div><div class="stereo-subheading">История проекта</div><div id="stereo-history" class="stereo-recent-projects"></div></aside></div><div class="stereo-status" id="stereo-status" role="status">Математическое ядро готово.</div></div>'
   ].join('');
   const $=selector=>host.querySelector(selector),$$=selector=>[...host.querySelectorAll(selector)];
-  let renderer=null,model=null,currentPlane=null,currentSection=null,currentProjectId=null;
+  let renderer=null,model=null,currentPlane=null,currentSection=null,currentProjectId=null,lastTask=null;
   const workspace=new ConstructionWorkspace();
   const status=message=>{$('#stereo-status').textContent=message;};
   const addMetric=(label,value)=>{const row=el('div','stereo-metric');row.append(el('span','',label),el('strong','',value));$('#stereo-metrics').append(row);};
@@ -88,7 +88,7 @@ export function mountStereometry(host) {
   }
   function renderTask(){
     const result=$('#task-result');result.replaceChildren();
-    try{if(!model)buildModel();const task=solveSolidTask(model.type,model.parameters,$('#stereo-quantity').value);const formula=el('div','stereo-formula',task.formula);result.append(formula);try{katex.render(task.formula,formula,{throwOnError:false,trust:false});}catch{}task.known.forEach(v=>result.append(el('p','',v)));task.steps.forEach((s,i)=>result.append(el('p','',String(i+1)+'. '+s)));result.append(el('strong','stereo-answer','Ответ: '+format(task.value)+' '+task.unit));}
+    try{if(!model)buildModel();const task=solveSolidTask(model.type,model.parameters,$('#stereo-quantity').value);lastTask={...task,title:'Прямой расчёт: '+($('#stereo-solid').selectedOptions[0]?.text||model.type)};const formula=el('div','stereo-formula',task.formula);result.append(formula);try{katex.render(task.formula,formula,{throwOnError:false,trust:false});}catch{}task.known.forEach(v=>result.append(el('p','',v)));task.steps.forEach((s,i)=>result.append(el('p','',String(i+1)+'. '+s)));result.append(el('strong','stereo-answer','Ответ: '+format(task.value)+' '+task.unit));}
     catch(error){result.textContent=error.message;}
   }
   async function renderProjects(){
@@ -111,16 +111,33 @@ export function mountStereometry(host) {
   }
   async function exportPdf(){
     await document.fonts.load('400 30px "Noto Sans"');await document.fonts.load('700 54px "Noto Sans"');
-    const {jsPDF}=await import('jspdf'),canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1600;const ctx=canvas.getContext('2d');
-    ctx.fillStyle='#101114';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#ffffff';ctx.font='700 54px "Noto Sans"';ctx.fillText('IZIMAT 3.0 PRO',60,90);ctx.font='400 36px "Noto Sans"';ctx.fillText('Пространственная геометрия',60,150);
-    ctx.drawImage(renderer.renderer.domElement,60,205,1080,720);let y=1000;ctx.font='400 30px "Noto Sans"';ctx.fillText('Тело: '+$('#stereo-solid').selectedOptions[0].text,60,y);y+=55;
-    for(const [key,value] of Object.entries(model.properties||{}))if(typeof value==='number'){ctx.fillText((metricLabels[key]||key)+': '+format(value),60,y);y+=48;}
-    if(currentSection){ctx.fillText('Сечение: '+(currentSection.kind||'нет'),60,y);y+=48;if(Number.isFinite(currentSection.area))ctx.fillText('Площадь сечения: '+format(currentSection.area),60,y);}
-    const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});doc.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297);doc.save('izimat-stereometry.pdf');
+    const {jsPDF}=await import('jspdf');
+    const page1=document.createElement('canvas');page1.width=1200;page1.height=1600;const c1=page1.getContext('2d');
+    c1.fillStyle='#101114';c1.fillRect(0,0,page1.width,page1.height);c1.fillStyle='#ffffff';c1.font='700 54px "Noto Sans"';c1.fillText('IZIMAT 3.0 PRO',60,90);c1.font='400 36px "Noto Sans"';c1.fillText('Пространственная геометрия',60,150);
+    if(renderer?.renderer?.domElement)c1.drawImage(renderer.renderer.domElement,60,205,1080,720);
+    let y=1000;c1.font='400 30px "Noto Sans"';c1.fillText('Тело: '+($('#stereo-solid').selectedOptions[0]?.text||model?.type||'—'),60,y);y+=55;
+    for(const [key,value] of Object.entries(model?.properties||{}))if(typeof value==='number'&&y<1510){c1.fillText((metricLabels[key]||key)+': '+format(value),60,y);y+=48;}
+    if(currentSection&&y<1510){c1.fillText('Сечение: '+(currentSection.kind||'нет'),60,y);y+=48;if(Number.isFinite(currentSection.area)&&y<1510)c1.fillText('Площадь сечения: '+format(currentSection.area),60,y);}
+    const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    doc.addImage(page1.toDataURL('image/png'),'PNG',0,0,210,297);
+    if(lastTask){
+      const page2=document.createElement('canvas');page2.width=1200;page2.height=1600;const c2=page2.getContext('2d');
+      c2.fillStyle='#101114';c2.fillRect(0,0,page2.width,page2.height);c2.fillStyle='#ffffff';c2.font='700 50px "Noto Sans"';c2.fillText('Решение задачи',60,95);c2.font='400 30px "Noto Sans"';
+      let py=170;const maxWidth=1080,lineHeight=44;
+      const wrapped=(text)=>{const words=String(text).split(/\s+/);let line='';for(const word of words){const test=line?line+' '+word:word;if(c2.measureText(test).width>maxWidth&&line){c2.fillText(line,60,py);py+=lineHeight;line=word;}else line=test;}if(line){c2.fillText(line,60,py);py+=lineHeight;}};
+      wrapped(lastTask.title||'Геометрическая задача');py+=12;
+      if(lastTask.formula){c2.font='700 34px "Noto Sans"';wrapped('Формула: '+lastTask.formula);c2.font='400 30px "Noto Sans"';}
+      if(lastTask.known?.length){py+=12;wrapped('Известные данные:');lastTask.known.forEach(v=>wrapped(v));}
+      if(lastTask.steps?.length){py+=12;wrapped('Ход решения:');lastTask.steps.forEach((v,i)=>wrapped((i+1)+'. '+v));}
+      if(Number.isFinite(lastTask.value)){py+=14;c2.font='700 38px "Noto Sans"';wrapped('Ответ: '+format(lastTask.value)+' '+(lastTask.unit||''));}
+      if(py>page2.height-40)c2.fillText('Остальные шаги решения приведены в приложении.',60,page2.height-30);
+      doc.addPage();doc.addImage(page2.toDataURL('image/png'),'PNG',0,0,210,297);
+    }
+    doc.save('izimat-stereometry.pdf');
   }
   function renderReverseTask(){
     const result=$('#stereo-reverse-result');result.replaceChildren();
-    try{if(!model)buildModel();const unknown=$('#stereo-unknown').value;if(!unknown)throw new Error('Для этой модели нет поддерживаемого параметра для обратного вычисления.');const known={...(model.parameters||{})};delete known[unknown];if(model.properties?.baseArea!=null)known.baseArea=model.properties.baseArea;const solved=solveMissingSolidParameter(model.type,$('#stereo-quantity').value,number('stereo-target'),known);result.append(el('div','stereo-formula',solved.formula),el('p','', 'Известные данные: '+solved.known.join('; ')),...solved.steps.map((step,i)=>el('p','',String(i+1)+'. '+step)),el('strong','stereo-answer',solved.parameter+' = '+format(solved.value)));const input=$('#param-'+solved.parameter);if(input){input.value=format(solved.value);buildModel();status('Неизвестный параметр найден и подставлен в модель.');}else status('Решение найдено. Параметр не является прямым полем текущего тела.');}
+    try{if(!model)buildModel();const unknown=$('#stereo-unknown').value;if(!unknown)throw new Error('Для этой модели нет поддерживаемого параметра для обратного вычисления.');const known={...(model.parameters||{})};delete known[unknown];if(model.properties?.baseArea!=null)known.baseArea=model.properties.baseArea;const solved=solveMissingSolidParameter(model.type,$('#stereo-quantity').value,number('stereo-target'),known);lastTask={...solved,title:'Обратная задача: '+($('#stereo-solid').selectedOptions[0]?.text||model.type),value:solved.value,unit:'ед.',known:solved.known};result.append(el('div','stereo-formula',solved.formula),el('p','', 'Известные данные: '+solved.known.join('; ')),...solved.steps.map((step,i)=>el('p','',String(i+1)+'. '+step)),el('strong','stereo-answer',solved.parameter+' = '+format(solved.value)));const input=$('#param-'+solved.parameter);if(input){input.value=format(solved.value);buildModel();status('Неизвестный параметр найден и подставлен в модель.');}else status('Решение найдено. Параметр не является прямым полем текущего тела.');}
     catch(error){result.textContent=error.message;status(error.message);}
   }
   function setTab(name){
