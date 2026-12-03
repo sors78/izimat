@@ -152,3 +152,21 @@ test('equation solver handles a variable raised to a logarithmic expression', ()
   const result = solveEquation('x^(log_5(125)) = 8');
   assert.ok(result.roots.some(root => Math.abs(root - 2) < 1e-8));
 });
+
+
+test('offline navigation falls back only to the precached app shell inside GitHub Pages scope', () => {
+  const sw = read('src/sw.js');
+  assert.match(sw, /createHandlerBoundToURL\('index\.html'\)/);
+  assert.match(sw, /new NavigationRoute\([\s\S]*allowlist:\s*\[/);
+  assert.ok(sw.includes(String.raw`allowlist: [/^\/izimat(?:\/.*)?$/]`));
+  assert.ok(sw.includes('precacheAndRoute(self.__WB_MANIFEST)'));
+  assert.ok(sw.includes('clientsClaim()'));
+});
+
+test('all generated lazy modules and styles remain in the versioned precache', () => {
+  const config = read('vite.config.js');
+  const sw = read('src/sw.js');
+  assert.match(config, /globPatterns:\s*\['\*\*\/\*\.\{html,js,css,svg,png,webmanifest,woff2,ttf\}'\]/);
+  assert.match(sw, /suffix:\s*'3\.0\.0'/);
+  assert.ok(sw.includes('cleanupOutdatedCaches()'));
+});
