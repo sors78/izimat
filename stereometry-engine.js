@@ -111,8 +111,11 @@ function regularPyramid(n,a,h) {
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,n]);
   const model=polyhedron('regular-pyramid',vertices,faces,{n,a,h}),baseArea=n*a*a/(4*Math.tan(Math.PI/n)),baseApothem=a/(2*Math.tan(Math.PI/n)),apothem=Math.hypot(h,baseApothem),lateral=n*a*apothem/2;
   const baseRadius=a/(2*Math.sin(Math.PI/n)),inradius=3*model.properties.volume/(baseArea+lateral);
-  // Circumsphere center is halfway between the apex and base plane (z = h/6).
-  const circumradius=Math.hypot(baseRadius,h/2);
+  // For a right regular pyramid, the circumcenter lies on the axis but is
+  // generally not halfway between apex and base plane. Its distance from the
+  // base plane is h/2 - R_base^2/(2h), where R_base is the base circumradius.
+  const centerToBase=Math.abs(h/2-(baseRadius*baseRadius)/(2*h));
+  const circumradius=Math.hypot(baseRadius,centerToBase);
   model.properties={...model.properties,baseArea,height:h,apothem,lateral,surface:baseArea+lateral,inradius,circumradius,spaceDiagonal:Math.hypot(baseRadius,h)};return model;
 }
 function frustumPyramid(n,a,b,h) {

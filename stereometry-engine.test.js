@@ -12,11 +12,15 @@ test('cylinder, cone, truncated cone and sphere analytic metrics',()=>{near(crea
 test('arbitrary custom prism and pyramid are built from validated base vertices',()=>{const base=[{x:-1,y:-1,z:0},{x:1,y:-1,z:0},{x:1,y:1,z:0},{x:-1,y:1,z:0}],prism=createSolid('custom-prism',{base,translation:{x:.5,y:0,z:3}}),pyramid=createSolid('custom-pyramid',{base,apex:{x:0,y:0,z:3}});near(prism.properties.volume,12);near(pyramid.properties.volume,4);assert.throws(()=>createSolid('custom-prism',{base,translation:{x:1,y:0,z:0}}),/parallel to its base/);});
 
 
-test('regular pyramid circumsphere uses the midpoint of apex and base plane',()=>{
+test('regular pyramid circumsphere uses the exact circumcenter position',()=>{
   const m=createSolid('pyramid-square',{a:2,h:6});
-  // Base circumradius is sqrt(2); the circumsphere center is h/2 from each end.
-  near(m.properties.circumradius,Math.sqrt(2+9));
-  near(m.properties.spaceDiagonal,Math.sqrt(2+36));
+  // For a square base, R_base^2=2 and h=6. The circumcenter is
+  // 17/6 from the base plane, giving R_circ=19/6 (not hypot(sqrt(2), 3)).
+  near(m.properties.circumradius,19/6);
+  near(m.properties.spaceDiagonal,Math.sqrt(38));
+  const triangle=createSolid('pyramid-triangle',{a:2,h:4});
+  const baseRadius=2/Math.sqrt(3);
+  near(triangle.properties.circumradius,Math.hypot(baseRadius,2-baseRadius*baseRadius/8));
 });
 
 test('invalid solid parameters are rejected instead of leaking NaN or Infinity',()=>{
@@ -46,5 +50,32 @@ test('Platonic solid surface and volume match independent closed-form values',()
     const model=createSolid(type,{a:1});
     near(model.properties.surface,values.surface,1e-6);
     near(model.properties.volume,values.volume,1e-6);
+  }
+});
+
+
+test('regular polyhedra have equal edge lengths matching the input edge',()=>{
+  for(const type of ['tetrahedron','octahedron','icosahedron','dodecahedron']){
+    const model=createSolid(type,{a:2.5});
+    assert.ok(model.properties.edgeLengths.length>0,type+' edges');
+    for(const length of model.properties.edgeLengths)near(length,2.5,1e-6);
+  }
+});
+
+test('invalid dimensions are rejected across the supported solid families',()=>{
+  for(const [type,params] of [
+    ['cube',{a:0}],['cuboid',{a:-1,b:2,c:3}],['prism',{n:3.5,a:1,h:2}],
+    ['pyramid',{n:5,a:1,h:NaN}],['pyramid-frustum',{n:4,a:2,b:1,h:0}],
+    ['cylinder',{r:Infinity,h:2}],['cone',{r:-1,h:2}],
+    ['truncated-cone',{r:2,topRadius:2,h:3}],['sphere',{r:NaN}]
+  ]) assert.throws(()=>createSolid(type,params),undefined,type);
+});
+
+test('regular pyramid formula contracts remain finite for short and tall pyramids',()=>{
+  for(const h of [0.25,1,10,100]){
+    const model=createSolid('pyramid-square',{a:2,h});
+    assert.ok(Number.isFinite(model.properties.circumradius));
+    assert.ok(model.properties.circumradius>0);
+    near(model.properties.volume,4*h/3);
   }
 });
