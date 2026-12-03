@@ -10,3 +10,41 @@ test('pyramid volume is based on perpendicular height',()=>{const base=[{x:-1,y:
 test('cylinder, cone, truncated cone and sphere analytic metrics',()=>{near(createSolid('cylinder',{r:2,h:5}).properties.volume,20*Math.PI);near(createSolid('cylinder',{r:2,h:5}).properties.lateral,20*Math.PI);near(createSolid('cone',{r:3,h:4}).properties.volume,12*Math.PI);near(createSolid('cone',{r:3,h:4}).properties.lateral,15*Math.PI);near(createSolid('sphere',{r:3}).properties.surface,36*Math.PI);assert.equal(SOLID_CATALOG.length,21);});
 
 test('arbitrary custom prism and pyramid are built from validated base vertices',()=>{const base=[{x:-1,y:-1,z:0},{x:1,y:-1,z:0},{x:1,y:1,z:0},{x:-1,y:1,z:0}],prism=createSolid('custom-prism',{base,translation:{x:.5,y:0,z:3}}),pyramid=createSolid('custom-pyramid',{base,apex:{x:0,y:0,z:3}});near(prism.properties.volume,12);near(pyramid.properties.volume,4);assert.throws(()=>createSolid('custom-prism',{base,translation:{x:1,y:0,z:0}}),/parallel to its base/);});
+
+
+test('regular pyramid circumsphere uses the midpoint of apex and base plane',()=>{
+  const m=createSolid('pyramid-square',{a:2,h:6});
+  // Base circumradius is sqrt(2); the circumsphere center is h/2 from each end.
+  near(m.properties.circumradius,Math.sqrt(2+9));
+  near(m.properties.spaceDiagonal,Math.sqrt(2+36));
+});
+
+test('invalid solid parameters are rejected instead of leaking NaN or Infinity',()=>{
+  assert.throws(()=>createSolid('truncated-cone',{r:2,topRadius:NaN,h:3}),/Top radius/);
+  assert.throws(()=>createSolid('oblique-cylinder',{r:2,shift:{x:NaN,y:0,z:3}}),/finite/);
+  assert.throws(()=>createSolid('oblique-cylinder',{r:2,shift:{x:1,y:0,z:0}}),/separate its parallel bases/);
+  assert.throws(()=>createSolid('pyramid-frustum',{n:2,a:3,b:1,h:4}),/side count/);
+});
+
+test('custom solids reject degenerate and self-intersecting base polygons',()=>{
+  const collinear=[{x:0,y:0,z:0},{x:1,y:0,z:0},{x:2,y:0,z:0},{x:3,y:0,z:0}];
+  const bowTie=[{x:0,y:0,z:0},{x:2,y:2,z:0},{x:0,y:2,z:0},{x:2,y:0,z:0}];
+  assert.throws(()=>createCustomPrism(collinear,{x:0,y:0,z:2}),/non-zero area/);
+  assert.throws(()=>createCustomPyramid(collinear,{x:0,y:0,z:2}),/non-zero area/);
+  assert.throws(()=>createCustomPrism(bowTie,{x:0,y:0,z:2}),/self-intersect/);
+});
+
+test('Platonic solid surface and volume match independent closed-form values',()=>{
+  const root=Math.sqrt;
+  const expected={
+    tetrahedron:{surface:root(3),volume:root(2)/12},
+    octahedron:{surface:2*root(3),volume:root(2)/3},
+    icosahedron:{surface:5*root(3),volume:5*(3+root(5))/12},
+    dodecahedron:{surface:3*root(25+10*root(5)),volume:(15+7*root(5))/4}
+  };
+  for(const [type,values] of Object.entries(expected)){
+    const model=createSolid(type,{a:1});
+    near(model.properties.surface,values.surface,1e-6);
+    near(model.properties.volume,values.volume,1e-6);
+  }
+});

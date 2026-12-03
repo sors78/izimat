@@ -5,6 +5,15 @@ const validPoint=(p,name)=>{if(!p||![p.x,p.y,p.z].every(Number.isFinite))throw n
 const dist=(a,b)=>norm3(sub3(a,b));
 const uniqueEdges=faces=>{const m=new Map();faces.forEach(f=>{for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length],k=a<b?a+':'+b:b+':'+a;m.set(k,a<b?[a,b]:[b,a]);}});return [...m.values()];};
 const polygonArea3=(vertices,ids)=>{const o=vertices[ids[0]];let sum={x:0,y:0,z:0};for(let i=1;i<ids.length-1;i++)sum=add3(sum,cross3(sub3(vertices[ids[i]],o),sub3(vertices[ids[i+1]],o)));return norm3(sum)/2;};
+function basePlaneNormal(points) {
+  const origin=points[0];
+  for(let i=1;i<points.length-1;i++)for(let j=i+1;j<points.length;j++){
+    const candidate=cross3(sub3(points[i],origin),sub3(points[j],origin));
+    const length=norm3(candidate);
+    if(length>1e-10)return scale3(candidate,1/length);
+  }
+  throw new RangeError('Base polygon must have non-zero area');
+}
 function assertSimplePlanarPolygon(points,normal) {
   const axis=Math.abs(normal.x)<0.8?{x:1,y:0,z:0}:{x:0,y:1,z:0},u=normalize3(cross3(normal,axis)),v=cross3(normal,u),origin=points[0];
   const flat=points.map(p=>{const d=sub3(p,origin);return {x:dot3(d,u),y:dot3(d,v)};});
@@ -66,7 +75,7 @@ export function createCustomPrism(base,translation) {
   const faces=[Array.from({length:n},(_,i)=>n-1-i),Array.from({length:n},(_,i)=>n+i)];
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,(i+1)%n+n,i+n]);
   for(let i=0;i<base.length;i++)if(dist(base[i],base[(i+1)%base.length])<=1e-10)throw new RangeError('Base polygon cannot contain duplicate adjacent vertices');
-  const baseNormal=normalize3(cross3(sub3(base[1],base[0]),sub3(base[2],base[0])));
+  const baseNormal=basePlaneNormal(base);
   for(const p of base)if(Math.abs(dot3(sub3(p,base[0]),baseNormal))>1e-8)throw new RangeError('Prism base vertices must be coplanar');
   assertSimplePlanarPolygon(base,baseNormal);
   const height=Math.abs(dot3(shift,baseNormal));if(height<=1e-10)throw new RangeError('Prism translation must not be parallel to its base');
@@ -80,7 +89,7 @@ export function createCustomPyramid(base,apex) {
   if(!Array.isArray(base)||base.length<3)throw new RangeError('A pyramid base needs at least three points');
   base=base.map((p,i)=>validPoint(p,'Base point '+i));apex=validPoint(apex,'Pyramid apex');
   for(let i=0;i<base.length;i++)if(dist(base[i],base[(i+1)%base.length])<=1e-10)throw new RangeError('Base polygon cannot contain duplicate adjacent vertices');
-  const baseNormal=normalize3(cross3(sub3(base[1],base[0]),sub3(base[2],base[0])));
+  const baseNormal=basePlaneNormal(base);
   for(const p of base)if(Math.abs(dot3(sub3(p,base[0]),baseNormal))>1e-8)throw new RangeError('Pyramid base vertices must be coplanar');
   assertSimplePlanarPolygon(base,baseNormal);
   const vertices=[...base.map(p=>({...p})),{...apex}],n=base.length,faces=[Array.from({length:n},(_,i)=>n-1-i)];
@@ -101,10 +110,13 @@ function regularPyramid(n,a,h) {
   positive(h,'Height');const base=regularPolygon(n,a,-h/3),apex={x:0,y:0,z:2*h/3},vertices=[...base,apex],faces=[Array.from({length:n},(_,i)=>n-1-i)];
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,n]);
   const model=polyhedron('regular-pyramid',vertices,faces,{n,a,h}),baseArea=n*a*a/(4*Math.tan(Math.PI/n)),baseApothem=a/(2*Math.tan(Math.PI/n)),apothem=Math.hypot(h,baseApothem),lateral=n*a*apothem/2;
-  const baseRadius=a/(2*Math.sin(Math.PI/n)),inradius=3*model.properties.volume/(baseArea+lateral),circumradius=Math.hypot(baseRadius,h*2/3);
+  const baseRadius=a/(2*Math.sin(Math.PI/n)),inradius=3*model.properties.volume/(baseArea+lateral);
+  // Circumsphere center is halfway between the apex and base plane (z = h/6).
+  const circumradius=Math.hypot(baseRadius,h/2);
   model.properties={...model.properties,baseArea,height:h,apothem,lateral,surface:baseArea+lateral,inradius,circumradius,spaceDiagonal:Math.hypot(baseRadius,h)};return model;
 }
 function frustumPyramid(n,a,b,h) {
+  if(!Number.isInteger(n)||n<3||n>64)throw new RangeError('Polygon side count must be an integer from 3 to 64');
   positive(h,'Height');positive(a,'Base side');positive(b,'Top side');if(b>=a)throw new RangeError('Top side must be smaller than base side');
   const low=regularPolygon(n,a,-h/2),high=regularPolygon(n,b,h/2),vertices=[...low,...high],faces=[Array.from({length:n},(_,i)=>n-1-i),Array.from({length:n},(_,i)=>n+i)];
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,(i+1)%n+n,i+n]);
@@ -141,11 +153,11 @@ export function createSolid(type,params={}) {
     const r=positive(p.r??1,'Radius'),h=p.h==null?2:positive(p.h,'Height');
     if(type==='sphere')return {type,kind:'sphere',parameters:{r},vertices:[],edges:[],faces:[],properties:{volume:4*Math.PI*r**3/3,surface:4*Math.PI*r*r,radius:r,circumradius:r,inradius:r}};
     if(type==='cylinder'||type==='oblique-cylinder') {
-      const shift=p.shift||{x:p.shiftX??0,y:p.shiftY??0,z:p.shiftZ??h};const slant=norm3(shift);if(Math.abs(shift.z)<=1e-10)throw new RangeError('Cylinder translation must separate its parallel bases');const volume=Math.PI*r*r*Math.abs(shift.z);let lateral=0;const samples=2048;for(let i=0;i<samples;i++){const t=2*Math.PI*(i+.5)/samples,projection=-shift.x*Math.sin(t)+shift.y*Math.cos(t);lateral+=r*Math.sqrt(Math.max(0,slant*slant-projection*projection))*2*Math.PI/samples;}
+      const shift=validPoint(p.shift||{x:p.shiftX??0,y:p.shiftY??0,z:p.shiftZ??h},'Cylinder translation');const slant=norm3(shift);if(slant<=1e-10||Math.abs(shift.z)<=1e-10)throw new RangeError('Cylinder translation must separate its parallel bases');const volume=Math.PI*r*r*Math.abs(shift.z);let lateral=0;const samples=2048;for(let i=0;i<samples;i++){const t=2*Math.PI*(i+.5)/samples,projection=-shift.x*Math.sin(t)+shift.y*Math.cos(t);lateral+=r*Math.sqrt(Math.max(0,slant*slant-projection*projection))*2*Math.PI/samples;}
       return {type,kind:'cylinder',parameters:{r,h,shift,shiftX:shift.x,shiftY:shift.y,shiftZ:shift.z},vertices:[],edges:[],faces:[],properties:{volume,surface:2*Math.PI*r*r+lateral,lateral,radius:r,height:Math.abs(shift.z),axisLength:slant,baseArea:Math.PI*r*r,inradius:Math.min(r,Math.abs(shift.z)/2),circumradius:Math.hypot(r,slant/2)}};
     }
     const top=type==='truncated-cone'?(p.topRadius??r/2):0;
-    if(top<0||top>=r)throw new RangeError('Top radius must be non-negative and smaller than base radius');
+    if(!Number.isFinite(top)||top<0||top>=r)throw new RangeError('Top radius must be non-negative and smaller than base radius');
     const slant=Math.hypot(h,r-top),volume=Math.PI*h*(r*r+r*top+top*top)/3,lateral=Math.PI*(r+top)*slant;
     return {type,kind:'cone',parameters:{r,topRadius:top,h},vertices:[],edges:[],faces:[],properties:{volume,surface:lateral+Math.PI*(r*r+top*top),lateral,slantHeight:slant,radius:r,height:h,topRadius:top,baseArea:Math.PI*r*r,topArea:Math.PI*top*top}};
   }
