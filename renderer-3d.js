@@ -1,0 +1,101 @@
+/* IZIMAT 3.0 PRO — Three.js renderer. Visualization only; no math is performed here. */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+
+export class Geometry3DRenderer {
+  constructor(host,{onSelect=()=>{}}={}) {
+    if(!host)throw new TypeError('3D host element is required');
+    this.host=host;this.onSelect=onSelect;this.objects=[];this.solidRoot=new THREE.Group();this.scene=new THREE.Scene();
+    this.scene.background=null;this.camera=new THREE.PerspectiveCamera(42,1,0.01,1000);this.camera.up.set(0,0,1);this.camera.position.set(6,-8,6);
+    this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));this.renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight));
+    this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.domElement.setAttribute('aria-label','Интерактивная трёхмерная модель');
+    this.renderer.domElement.style.width='100%';this.renderer.domElement.style.height='100%';this.renderer.domElement.style.display='block';
+    host.replaceChildren(this.renderer.domElement);
+    this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=false;this.controls.target.set(0,0,0);
+    this.scene.add(new THREE.HemisphereLight(0xffffff,0x444455,2.1));
+    const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(5,-6,9);this.scene.add(key);
+    const fill=new THREE.DirectionalLight(0xffffff,0.85);fill.position.set(-5,4,3);this.scene.add(fill);
+    const grid=new THREE.GridHelper(12,24,0x8c929d,0x555b65);grid.rotation.x=Math.PI/2;grid.position.z=-0.015;grid.material.transparent=true;grid.material.opacity=.35;this.scene.add(grid);
+    const axes=new THREE.AxesHelper(3);axes.rotation.x=Math.PI/2;this.scene.add(axes);
+    this.scene.add(this.solidRoot);this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();
+    this.transform=new TransformControls(this.camera,this.renderer.domElement);this.scene.add(this.transform.getHelper());
+    this.transform.addEventListener('dragging-changed',e=>{this.controls.enabled=!e.value;});
+    this.renderer.domElement.addEventListener('pointerup',e=>this._pick(e));
+    this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.render();
+  }
+  _remove(node){if(!node)return;node.traverse?.(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose?.();});this.scene.remove(node);}
+  clearSolid(){this.transform.detach();for(const child of [...this.solidRoot.children])this._remove(child);this.solidRoot.clear();this.objects=[];}
+  _meshFromPolyhedron(model){
+    const positions=[];for(const face of model.faces||[]){for(let i=1;i<face.length-1;i++){for(const id of [face[0],face[i],face[i+1]]){const p=model.vertices[id];positions.push(p.x,p.y,p.z);}}}
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xf28a3a,metalness:.08,roughness:.48,side:THREE.DoubleSide}));
+    const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,1),new THREE.LineBasicMaterial({color:0x282b31,linewidth:1}));
+    const group=new THREE.Group();group.add(mesh,edges);
+    const vertexPositions=(model.vertices||[]).flatMap(p=>[p.x,p.y,p.z]),vg=new THREE.BufferGeometry();vg.setAttribute('position',new THREE.Float32BufferAttribute(vertexPositions,3));
+    group.add(new THREE.Points(vg,new THREE.PointsMaterial({color:0x22252b,size:.075,sizeAttenuation:true})));
+    mesh.userData={selectable:true,kind:'face',model};this.objects=[mesh];return group;
+  }
+  _meshFromCurved(model){
+    const p=model.parameters||{};let geometry;
+    if(model.kind==='sphere')geometry=new THREE.SphereGeometry(p.r||1,48,32);
+    else if(model.kind==='cylinder')geometry=new THREE.CylinderGeometry(p.r||1,p.r||1,p.h||2,48,1,false);
+    else geometry=new THREE.CylinderGeometry(p.topRadius||0,p.r||1,p.h||2,48,1,false);
+    geometry.rotateX(Math.PI/2);
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xf28a3a,roughness:.5,metalness:.05,side:THREE.DoubleSide}));
+    const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),new THREE.LineBasicMaterial({color:0x33363d}));
+    mesh.userData={selectable:true,kind:'surface',model};this.objects=[mesh];const g=new THREE.Group();g.add(mesh,edges);return g;
+  }
+  setSolid(model){
+    this.clearSolid();this.model=model;
+    const group=model.kind==='polyhedron'?this._meshFromPolyhedron(model):this._meshFromCurved(model);
+    this.solidRoot.add(group);this.fitCamera();this.render();
+  }
+  setPlane(plane,{size=8,opacity=.19,color=0x5d9ee8}={}){
+    this._remove(this.planeObject);const n=new THREE.Vector3(plane.normal.x,plane.normal.y,plane.normal.z);
+    const geometry=new THREE.PlaneGeometry(size,size),material=new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false});
+    const mesh=new THREE.Mesh(geometry,material);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);
+    mesh.position.set(-plane.D*plane.normal.x,-plane.D*plane.normal.y,-plane.D*plane.normal.z);mesh.userData={kind:'plane'};
+    this.planeObject=mesh;this.scene.add(mesh);this.render();
+  }
+  clearPlane(){if(this.planeObject){this._remove(this.planeObject);this.planeObject=null;}this.clearSection();this.render();}
+  setSection(section){
+    this.clearSection();if(!section)return;
+    const points=section.vertices||[];
+    if(section.kind==='circle'&&section.center){
+      const curve=[];for(let i=0;i<=128;i++){const t=2*Math.PI*i/128;curve.push(new THREE.Vector3(section.center.x+section.radius*Math.cos(t),section.center.y+section.radius*Math.sin(t),section.center.z));}
+      const g=new THREE.BufferGeometry().setFromPoints(curve);this.sectionObject=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x24b58a,linewidth:3}));
+    }else if(points.length>=2){
+      const vectors=points.map(p=>new THREE.Vector3(p.x,p.y,p.z));
+      if(points.length>=3&&section.kind!=='partial'){
+        const pos=[];for(let i=1;i<points.length-1;i++)for(const p of [points[0],points[i],points[i+1]])pos.push(p.x,p.y,p.z);
+        const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();
+        const face=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x24b58a,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));
+        const line=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(vectors),new THREE.LineBasicMaterial({color:0x159d78,linewidth:3}));
+        this.sectionObject=new THREE.Group();this.sectionObject.add(face,line);
+      }else this.sectionObject=new THREE.Line(new THREE.BufferGeometry().setFromPoints(vectors),new THREE.LineBasicMaterial({color:0x159d78,linewidth:3}));
+    }
+    if(this.sectionObject)this.scene.add(this.sectionObject);this.render();
+  }
+  clearSection(){if(this.sectionObject){this._remove(this.sectionObject);this.sectionObject=null;}}
+  setCamera(mode){
+    const d=8;const positions={front:[0,-d,0],back:[0,d,0],top:[0,0,d],side:[d,0,0],isometric:[d,-d,d*.8]};
+    const p=positions[mode]||positions.isometric;this.camera.position.set(...p);this.camera.up.set(0,0,1);this.camera.lookAt(0,0,0);this.controls.target.set(0,0,0);this.controls.update();this.render();
+  }
+  fitCamera(){
+    if(!this.model)return;const pts=this.model.vertices||[];if(!pts.length)return;
+    const max=Math.max(2,...pts.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))))*2.7;
+    this.camera.position.set(max,-max,max*.8);this.camera.lookAt(0,0,0);this.controls.target.set(0,0,0);this.controls.update();this.render();
+  }
+  attachTransform(object){this.transform.attach(object);}
+  detachTransform(){this.transform.detach();}
+  _pick(event){
+    const rect=this.renderer.domElement.getBoundingClientRect();this.pointer.x=((event.clientX-rect.left)/rect.width)*2-1;this.pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+    this.raycaster.setFromCamera(this.pointer,this.camera);const hits=this.raycaster.intersectObjects(this.objects,false);
+    if(hits.length){const hit=hits[0];this.onSelect({kind:hit.object.userData.kind||'object',faceIndex:hit.faceIndex??null,point:{x:hit.point.x,y:hit.point.y,z:hit.point.z}});}
+  }
+  resize(){if(!this.host.isConnected)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);this.render();}
+  render(){if(!this.renderer)return;this.renderer.render(this.scene,this.camera);}
+  dispose(){this.resizeObserver?.disconnect();this.transform?.detach();this.controls?.dispose();this.renderer?.dispose();this.clearSolid();this.clearPlane();this.host.replaceChildren();}
+}
