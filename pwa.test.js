@@ -22,7 +22,7 @@ test('PWA manifest is valid JSON and references existing app icons', () => {
 test('service worker caches all runtime modules and has a versioned cache key', () => {
   const sw = read('service-worker.js');
   for (const file of ['./index.html','./styles.css','./app.js','./math-engine.js','./geometry-engine.js','./manifest.webmanifest']) assert.ok(sw.includes(`'${file}'`), `cached ${file}`);
-  assert.match(sw, /izimat-shell-v2\.0\.2/);
+  assert.match(sw, /izimat-shell-v2\.0\.3/);
 });
 
 test('navigation tabs map to existing views, including calculus and geometry', () => {
@@ -68,8 +68,8 @@ test('version metadata is consistent at 2.0.3', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('index.html');
   assert.equal(pkg.version, '2.0.3');
-  assert.match(html, /IZIMAT\s*<b>v2\.0\.2<\/b>/);
-  assert.match(html, /ВЕРСИЯ 2\.0\.2/);
+  assert.match(html, /IZIMAT\s*<b>v2\.0\.3<\/b>/);
+  assert.match(html, /ВЕРСИЯ 2.0.3/);
 });
 
 test('mobile and tablet responsive breakpoints exist', () => {
