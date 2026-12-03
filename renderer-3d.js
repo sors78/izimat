@@ -4,6 +4,21 @@ import earcut from 'earcut';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
+export function getRenderModeVisibility(mode) {
+  const modes = {
+    solid: { mesh: true, edges: true, vertices: false, labels: false, wireframe: false, transparent: false },
+    wireframe: { mesh: true, edges: false, vertices: false, labels: false, wireframe: true, transparent: false },
+    transparent: { mesh: true, edges: true, vertices: false, labels: false, wireframe: false, transparent: true },
+    'hidden-edges': { mesh: true, edges: false, vertices: false, labels: false, wireframe: false, transparent: false },
+    edges: { mesh: false, edges: true, vertices: false, labels: false, wireframe: false, transparent: false },
+    vertices: { mesh: false, edges: false, vertices: true, labels: false, wireframe: false, transparent: false },
+    labels: { mesh: false, edges: false, vertices: false, labels: true, wireframe: false, transparent: false }
+  };
+  const visibility = modes[mode];
+  if (!visibility) throw new RangeError('Unsupported render mode');
+  return visibility;
+}
+
 export class Geometry3DRenderer {
   constructor(host,{onSelect=()=>{},onMoveEnd=()=>{},onError=()=>{}}={}) {
     if(!host)throw new TypeError('3D host element is required');
@@ -93,14 +108,20 @@ export class Geometry3DRenderer {
     edges.userData={kind:'edge'};mesh.userData={selectable:true,kind:'surface',model};this.objects=[mesh,edges];this.solidMesh=mesh;this.solidEdges=edges;this.solidVertices=null;this.solidLabels=null;this._applyRenderMode();const g=new THREE.Group();g.add(mesh,edges);return g;
   }
   _applyRenderMode(){
-    const mesh=this.solidMesh,edges=this.solidEdges,vertices=this.solidVertices;if(!mesh)return;
-    mesh.visible=['solid','wireframe','transparent'].includes(this.renderMode);mesh.material.wireframe=this.renderMode==='wireframe';mesh.material.transparent=this.renderMode==='transparent';mesh.material.opacity=this.renderMode==='transparent'?.2:1;mesh.material.needsUpdate=true;
-    if(edges)edges.visible=['solid','wireframe','transparent','hidden-edges','edges'].includes(this.renderMode);
-    if(vertices)vertices.visible=['solid','wireframe','transparent','vertices','labels'].includes(this.renderMode);
-    if(this.solidLabels)this.solidLabels.visible=this.renderMode==='labels';
+    const mesh=this.solidMesh,edges=this.solidEdges,vertices=this.solidVertices;
+    if(!mesh)return;
+    const visibility=getRenderModeVisibility(this.renderMode);
+    mesh.visible=visibility.mesh;
+    mesh.material.wireframe=visibility.wireframe;
+    mesh.material.transparent=visibility.transparent;
+    mesh.material.opacity=visibility.transparent?.2:1;
+    mesh.material.needsUpdate=true;
+    if(edges)edges.visible=visibility.edges;
+    if(vertices)vertices.visible=visibility.vertices;
+    if(this.solidLabels)this.solidLabels.visible=visibility.labels;
     this.render();
   }
-  setRenderMode(mode){const supported=['solid','wireframe','transparent','hidden-edges','edges','vertices','labels'];if(!supported.includes(mode))throw new RangeError('Unsupported render mode');this.renderMode=mode;this._applyRenderMode();}
+  setRenderMode(mode){getRenderModeVisibility(mode);this.renderMode=mode;this._applyRenderMode();}
   setSolid(model){
     this.clearSolid();this.model=model;
     const group=model.kind==='polyhedron'?this._meshFromPolyhedron(model):this._meshFromCurved(model);
