@@ -39,39 +39,44 @@ export function intersectSphere(sphere,plane,tolerance=1e-9) {
 export function intersectCylinder(cylinder,plane,tolerance=1e-8,samples=180) {
   const r=cylinder.parameters?.r??cylinder.radius,h=cylinder.parameters?.h??cylinder.height;
   const shift=cylinder.parameters?.shift||{x:0,y:0,z:h};
-  const axis=normalize3(shift),base=cylinder.parameters?.origin||{x:0,y:0,z:0};
+  const axis=normalize3(shift),base=cylinder.parameters?.origin||{x:0,y:0,z:0},length=norm3(shift);
   const n=plane.normal,axisDot=dot3(n,axis),signed=signedDistanceToPlane(base,plane);
   if(Math.abs(Math.abs(axisDot)-1)<=tolerance) {
-    const center=sub3(base,scale3(axis,signed/axisDot));
-    if(Math.abs(signed)>Math.abs(dot3(n,axis))*h+tolerance)return {kind:'empty'};
+    const along=-signed/axisDot;
+    if(along< -tolerance||along>length+tolerance)return {kind:'empty'};
+    const center=add3(base,scale3(axis,along));
     return {kind:'circle',center,radius:r,area:Math.PI*r*r,perimeter:2*Math.PI*r};
   }
   if(Math.abs(axisDot)<=tolerance) {
     const radialDistance=Math.abs(signed);
     if(radialDistance>r+tolerance)return {kind:'empty'};
-    const width=2*Math.sqrt(Math.max(0,r*r-radialDistance*radialDistance));
-    return {kind:'rectangle',width,height:norm3(shift),area:width*norm3(shift),perimeter:2*(width+norm3(shift)),exact:true};
+    const halfWidth=Math.sqrt(Math.max(0,r*r-radialDistance*radialDistance)),width=2*halfWidth;
+    const center=sub3(base,scale3(n,signed)),chord=normalize3(cross3(axis,n)),low=add3(center,scale3(chord,-halfWidth)),high=add3(center,scale3(chord,halfWidth));
+    const vertices=[low,high,add3(high,shift),add3(low,shift)];
+    return {kind:'rectangle',vertices,width,height:length,area:width*length,perimeter:2*(width+length),exact:true};
   }
-  const basis=planeLocalBasis(plane),radialU=basis.u,radialV=cross3(axis,radialU),points=[];
+  const seed=Math.abs(axis.x)<0.8?{x:1,y:0,z:0}:{x:0,y:1,z:0},radialU=normalize3(cross3(axis,seed)),radialV=normalize3(cross3(axis,radialU)),points=[];
   for(let i=0;i<samples;i++){
     const t=2*Math.PI*i/samples,radial=add3(scale3(radialU,r*Math.cos(t)),scale3(radialV,r*Math.sin(t)));
     const denom=axisDot,along=-(dot3(n,add3(base,radial))+plane.D)/denom;
     if(along>=-tolerance&&along<=norm3(shift)+tolerance)points.push(add3(add3(base,radial),scale3(axis,along)));
   }
   if(points.length<3)return {kind:'partial',vertices:points,exact:false};
+  if(points.length<samples*.98)return {kind:'partial',vertices:points,exact:false,reason:'Плоскость пересекает боковую поверхность и одно из оснований'};
   const area=polygonArea(points),length=perimeter(points);
   return {kind:'curve',vertices:points,area,perimeter:length,exact:false};
 }
 export function intersectCone(cone,plane,tolerance=1e-8,samples=240) {
   const r=cone.parameters?.r??cone.radius,h=cone.parameters?.h??cone.height,top=cone.parameters?.topRadius??0;
-  const points=[],slope=(r-top)/h,n=plane.normal;
+  const points=[],slope=(top-r)/h,n=plane.normal;
   for(let i=0;i<samples;i++){
     const t=2*Math.PI*i/samples,denom=n.z+slope*(n.x*Math.cos(t)+n.y*Math.sin(t));
     if(Math.abs(denom)<=tolerance)continue;
-    const z=-(plane.D+top*(n.x*Math.cos(t)+n.y*Math.sin(t)))/denom;
-    if(z>=-tolerance&&z<=h+tolerance){const radius=top+slope*z;points.push({x:radius*Math.cos(t),y:radius*Math.sin(t),z});}
+    const z=-(plane.D+r*(n.x*Math.cos(t)+n.y*Math.sin(t)))/denom;
+    if(z>=-tolerance&&z<=h+tolerance){const radius=r+slope*z;points.push({x:radius*Math.cos(t),y:radius*Math.sin(t),z});}
   }
   if(points.length<3)return {kind:points.length?'partial':'empty',vertices:points,exact:false};
+  if(points.length<samples*.98)return {kind:'partial',vertices:points,exact:false,reason:'Секущая плоскость ограничивает боковую поверхность и основание'};
   return {kind:'curve',vertices:points,area:polygonArea(points),perimeter:perimeter(points),exact:false};
 }
 export function intersectCurvedSolid(solid,plane,options={}) {
