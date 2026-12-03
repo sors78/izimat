@@ -77,8 +77,17 @@ export function mountStereometry(host) {
   function renderWorkspace(){
     const points=workspace.objects.filter(o=>o.kind==='point'||o.kind==='derived-point');
     for(const id of ['construction-a','construction-b']){const select=$('#'+id),old=select.value;select.replaceChildren();points.forEach(p=>{const option=el('option','', 'P'+p.id+' ('+format(p.position.x)+', '+format(p.position.y)+', '+format(p.position.z)+')');option.value=p.id;select.append(option);});if(points.some(p=>String(p.id)===old))select.value=old;}
-    const list=$('#construction-list');list.replaceChildren();workspace.objects.forEach(o=>list.append(el('div','stereo-object-row','#'+o.id+' · '+o.kind+(o.position?' · ('+[format(o.position.x),format(o.position.y),format(o.position.z)].join('; ')+')':''))));
-    if(!workspace.objects.length)list.textContent='Построений пока нет.';renderer?.setConstructionObjects(workspace.objects);
+    const list=$('#construction-list');list.replaceChildren();
+    workspace.objects.forEach(o=>{
+      const row=el('div','stereo-object-row'),description='#'+o.id+' · '+o.kind+(o.position?' · ('+[format(o.position.x),format(o.position.y),format(o.position.z)].join('; ')+')':'');
+      row.append(el('span','',description));
+      if(o.parents?.length)row.append(el('small','stereo-help','Зависит от: '+o.parents.map(id=>'#'+id).join(', ')));
+      const remove=el('button','stereo-btn','Удалить');remove.type='button';remove.addEventListener('click',()=>{try{workspace.remove(o.id);renderWorkspace();status('Объект и все зависимые построения удалены.');}catch(error){status(error.message);}});
+      row.append(remove);list.append(row);
+    });
+    if(!workspace.objects.length)list.textContent='Построений пока нет.';
+    $('#construction-undo').disabled=!workspace.canUndo;$('#construction-redo').disabled=!workspace.canRedo;
+    renderer?.setConstructionObjects(workspace.objects);
   }
   function renderVectors(){
     const u={x:number('vec-ux'),y:number('vec-uy'),z:number('vec-uz')},v={x:number('vec-vx'),y:number('vec-vy'),z:number('vec-vz')},w={x:number('vec-wx'),y:number('vec-wy'),z:number('vec-wz')},result=$('#vector-result');result.replaceChildren();
@@ -157,7 +166,7 @@ export function mountStereometry(host) {
     $$('[data-stereo-panel]').forEach(p=>{p.hidden=p.dataset.stereoPanel!==name;p.classList.toggle('active',!p.hidden);});
   }
   try{
-    renderer=new Geometry3DRenderer($('#stereo-canvas'),{onSelect:item=>$('#stereo-selection').textContent='Выбран элемент: '+item.kind+(item.constructionId?' #'+item.constructionId:item.faceIndex===null?'':' №'+(item.faceIndex+1))+' · ('+[item.point.x,item.point.y,item.point.z].map(format).join('; ')+')',onMoveEnd:(id,position)=>{workspace.updatePoint(id,position);renderWorkspace();status('Точка и зависимые построения обновлены.');}});
+    renderer=new Geometry3DRenderer($('#stereo-canvas'),{onSelect:item=>$('#stereo-selection').textContent='Выбран элемент: '+item.kind+(item.constructionId?' #'+item.constructionId:item.faceIndex===null?'':' №'+(item.faceIndex+1))+' · ('+[item.point.x,item.point.y,item.point.z].map(format).join('; ')+')',onMoveEnd:(id,position)=>{try{workspace.updatePoint(id,position);renderWorkspace();status('Точка и зависимые построения обновлены.');}catch(error){renderWorkspace();status('Изменение отменено: '+error.message);}}});
   }catch(error){
     const canvas=$('#stereo-canvas');
     canvas.replaceChildren(el('div','stereo-webgl-error','3D-сцена недоступна. '+error.message+' Остальные инструменты IZIMAT продолжают работать.'));
@@ -192,9 +201,7 @@ export function mountStereometry(host) {
   $('#construction-parallel').addEventListener('click',()=>{try{const line=workspace.objects.find(o=>o.kind==='line'||o.kind==='derived-line');if(!line)throw new Error('Сначала создайте прямую AB');workspace.addParallelLine(Number($('#construction-a').value),line.id);renderWorkspace();}catch(e){status(e.message);}});
   $('#construction-perpendicular').addEventListener('click',()=>{try{const line=workspace.objects.find(o=>o.kind==='line'||o.kind==='derived-line');if(!line)throw new Error('Сначала создайте прямую AB');workspace.addPerpendicularLine(Number($('#construction-a').value),line.id);renderWorkspace();}catch(e){status(e.message);}});
   $('#construction-circle').addEventListener('click',()=>{try{workspace.addCircle(Number($('#construction-a').value),number('construction-radius'));renderWorkspace();}catch(e){status(e.message);}});
-  $('#construction-parallel').addEventListener('click',()=>{try{workspace.addParallelLine(Number($('#construction-a').value),workspace.objects.find(o=>o.kind==='line'||o.kind==='derived-line')?.id);renderWorkspace();}catch(e){status(e.message);}});
-  $('#construction-perpendicular').addEventListener('click',()=>{try{workspace.addPerpendicularLine(Number($('#construction-a').value),workspace.objects.find(o=>o.kind==='line'||o.kind==='derived-line')?.id);renderWorkspace();}catch(e){status(e.message);}});
-  $('#construction-circle').addEventListener('click',()=>{try{workspace.addCircle(Number($('#construction-a').value),number('construction-radius'));renderWorkspace();}catch(e){status(e.message);}});
+
   $('#construction-undo').addEventListener('click',()=>{workspace.undo();renderWorkspace();});$('#construction-redo').addEventListener('click',()=>{workspace.redo();renderWorkspace();});$('#construction-clear').addEventListener('click',()=>{workspace.clear();renderWorkspace();});
   $('#stereo-save').addEventListener('click',()=>saveCurrent().catch(e=>status(e.message)));
   $('#stereo-export-json').addEventListener('click',async()=>{try{if(!model)buildModel();const id=currentProjectId||await saveProject({type:'stereometry',name:'Экспорт',solid:{type:model.type,parameters:model.parameters},workspace:workspace.serialize()});download('izimat-project.json',new Blob([await exportProject(id)],{type:'application/json'}));}catch(e){status(e.message);}});
