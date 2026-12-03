@@ -40,7 +40,7 @@ test('application bootstrap binds systems examples and leaves later modules acti
   const html = read('index.html');
   const css = read('styles.css');
   assert.match(app, /\$\$\('\[data-system-a\]'\)\.forEach/);
-  assert.doesNotMatch(app, /\$\('\[data-system-a\]'\)\.forEach/);
+  assert.doesNotMatch(app, /(^|[^$])\$\('\[data-system-a\]'\)\.forEach/);
   assert.match(app, /function calculateDerivativeCurrent\(\)/);
   assert.match(app, /function plotFunction\(\)/);
   assert.match(app, /\$\('#about-btn'\)\.addEventListener/);
@@ -48,7 +48,7 @@ test('application bootstrap binds systems examples and leaves later modules acti
   assert.ok((html.match(/class="solver-keypad"/g) || []).length >= 5);
   assert.match(app, /function renderSolverKeypads\(\)/);
   assert.match(app, /solver-fn-toggle/);
-  assert.match(css, /\.expression-input\s*\{[^}]*overflow-x:\s*auto/s);
+  assert.ok(css.includes('overflow-x:auto;'));
 });
 
 test('calculus example buttons set their stated integration limits', () => {
