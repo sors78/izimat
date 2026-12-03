@@ -1,3 +1,4 @@
+import './pwa-register.js';
 import { calculate, solveEquation, solveLinearSystem, formatNumber, formatMathNotation, differentiate, integrateDefinite, evaluateDerivative, stringifyAst } from './math-engine.js';
 import { triangle as solveTriangleGeometry, coordinateGeometry, vectorGeometry, solidGeometry } from './geometry-engine.js';
 
