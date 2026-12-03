@@ -48,7 +48,7 @@
             <div class="display-card panel">
               <div class="display-topline"><span>ВЫРАЖЕНИЕ</span><button class="clear-link" id="clear-expression">Очистить</button></div>
               <label class="sr-only" for="expression">Математическое выражение</label>
-              <input id="expression" class="expression-input" type="text" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" value="" placeholder="Введите выражение">
+              <textarea id="expression" class="expression-input" rows="1" wrap="off" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Введите выражение"></textarea>
               <div id="template-builder" class="template-builder" hidden aria-live="polite"></div>
               <div class="display-divider"></div>
               <div class="result-line"><span class="result-label">РЕЗУЛЬТАТ</span><output id="calc-result" aria-live="polite">—</output><button class="copy-btn" id="copy-result" aria-label="Скопировать результат" title="Скопировать"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button></div>
@@ -141,7 +141,7 @@
             <div class="result-panel-head"><div><span class="eyebrow">ДИФФЕРЕНЦИРОВАНИЕ</span><h2>Производная функции</h2></div><span class="result-tag">СИМВОЛЬНО</span></div>
             <label class="field-label" for="derivative-expression">Функция f(x)</label><input id="derivative-expression" class="solver-input" value="x^3 + 2*x" spellcheck="false" autocapitalize="off">
             <label class="field-label calculus-field-label" for="derivative-at">Точка вычисления x</label><input id="derivative-at" class="solver-input" type="number" step="any" value="2">
-            <div class="example-row"><button data-derivative-example="x^3 + 2*x">x³ + 2x</button><button data-derivative-example="sin(x)">sin(x)</button><button data-derivative-example="ln(x)">ln(x)</button></div>
+            <div class="example-row"><button data-derivative-example="x^3 + 2*x">x³ + 2x</button><button data-derivative-example="sin(x)">sin(x)</button><button data-derivative-example="ln(x)">ln(x)</button></div><div class="solver-keypad" data-target="derivative-expression,derivative-at"></div>
             <button id="calculate-derivative" class="primary-btn">Найти производную →</button><p id="derivative-error" class="inline-error" role="status"></p>
             <div id="derivative-result" class="calculus-result" hidden><p id="derivative-formula"></p><strong id="derivative-value"></strong></div>
           </section>
@@ -149,7 +149,7 @@
             <div class="result-panel-head"><div><span class="eyebrow">ИНТЕГРИРОВАНИЕ</span><h2>Определённый интеграл</h2></div><span class="result-tag">ЧИСЛЕННО</span></div>
             <label class="field-label" for="integral-expression">Подынтегральная функция f(x)</label><input id="integral-expression" class="solver-input" value="x^2" spellcheck="false" autocapitalize="off">
             <div class="calculus-limits"><label class="field-label" for="integral-from">От</label><input id="integral-from" class="solver-input" type="number" step="any" value="0"><label class="field-label" for="integral-to">До</label><input id="integral-to" class="solver-input" type="number" step="any" value="3"></div>
-            <div class="example-row"><button data-integral-example="x^2" data-integral-from="0" data-integral-to="3">x² от 0 до 3</button><button data-integral-example="sin(x)" data-integral-from="0" data-integral-to="3.141592653589793">sin(x) от 0 до π</button></div>
+            <div class="example-row"><button data-integral-example="x^2" data-integral-from="0" data-integral-to="3">x² от 0 до 3</button><button data-integral-example="sin(x)" data-integral-from="0" data-integral-to="3.141592653589793">sin(x) от 0 до π</button></div><div class="solver-keypad" data-target="integral-expression,integral-from,integral-to"></div>
             <button id="calculate-integral" class="primary-btn">Вычислить интеграл →</button><p id="integral-error" class="inline-error" role="status"></p>
             <div id="integral-result" class="calculus-result" hidden><strong id="integral-value"></strong><small>Адаптивный метод Симпсона. Результат численный и зависит от гладкости функции на отрезке.</small></div>
           </section>
@@ -216,7 +216,7 @@
               <div class="geo-params" id="geo-problem-inputs"></div>
               <button class="primary-btn" id="geo-problem-solve">Решить задачу →</button><div class="geo-solution" id="geo-problem-result" aria-live="polite"></div>
             </div>
-          <div class="panel geometry-keypad" id="geometry-keypad" aria-label="Клавиатура геометрии"><div class="keypad-top"><span class="eyebrow">ВВОД ЧИСЕЛ</span><button type="button" class="clear-link" id="geo-key-clear">Очистить поле</button></div><div class="geo-key-grid"><button type="button" data-geo-key="7">7</button><button type="button" data-geo-key="8">8</button><button type="button" data-geo-key="9">9</button><button type="button" data-geo-key="⌫">⌫</button><button type="button" data-geo-key="4">4</button><button type="button" data-geo-key="5">5</button><button type="button" data-geo-key="6">6</button><button type="button" data-geo-key="AC">AC</button><button type="button" data-geo-key="1">1</button><button type="button" data-geo-key="2">2</button><button type="button" data-geo-key="3">3</button><button type="button" data-geo-key="÷">÷</button><button type="button" data-geo-key="0">0</button><button type="button" data-geo-key=".">.</button><button type="button" data-geo-key="(">(</button><button type="button" data-geo-key="×">×</button><button type="button" data-geo-key=")">)</button><button type="button" data-geo-key="−">−</button><button type="button" data-geo-key="+">+</button><button type="button" data-geo-key="√">√</button><button type="button" data-geo-key="x²">x²</button><button type="button" data-geo-key="π">π</button><button type="button" data-geo-key="sin(">sin</button><button type="button" data-geo-key="cos(">cos</button><button type="button" data-geo-key="=">=</button></div></div>
+          <div class="solver-keypad" data-scope="geometry"></div>
           </div>
 <div class="panel geometry-stage"><div class="geometry-stage-head"><div><span class="eyebrow">ИНТЕРАКТИВНАЯ ПЛОСКОСТЬ</span><h2 id="geo-stage-title">Построение фигуры</h2></div><button class="clear-link" id="geo-reset">Сбросить</button></div><div class="geo-canvas-wrap"><svg id="geo-svg" viewBox="0 0 640 440" role="img" aria-label="Геометрическое построение"><g id="geo-grid"></g><g id="geo-drawing"></g></svg></div><p class="field-hint" id="geo-caption">Изменяйте параметры — построение и измерения обновляются автоматически.</p></div>
         </div>
@@ -242,7 +242,7 @@
       <button class="nav-tab" data-view="settings"><span class="nav-icon">⚙</span><span>Настройки</span></button>
     </nav>
 
-    <footer class="app-footer"><span>IZIMAT <b>v2.0.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
+    <footer class="app-footer"><span>IZIMAT <b>v2.0.1</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -250,7 +250,7 @@
     <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="about-title">
       <button id="close-about" class="modal-close" aria-label="Закрыть">×</button>
       <div class="brand-mark large"><span></span><span></span><span></span></div>
-      <p class="eyebrow">ВЕРСИЯ 2.0.0</p><h2 id="about-title">izimat</h2>
+      <p class="eyebrow">ВЕРСИЯ 2.0.1</p><h2 id="about-title">izimat</h2>
       <p>Школьный математический калькулятор для iPhone и iPad. Вычисления и решение задач выполняются прямо на устройстве. После первой загрузки приложение доступно офлайн.</p>
       <div class="about-list"><span>✓ Без регистрации</span><span>✓ Без внешних библиотек</span><span>✓ История хранится на устройстве</span><span>✓ Поддержка iOS и iPadOS</span></div>
       <p class="about-note">Это учебный инструмент, а не универсальная CAS-система. Численные корни и определённые интегралы вычисляются приближённо; проверяйте область определения и подстановку в исходную задачу.</p>
