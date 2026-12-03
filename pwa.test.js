@@ -64,7 +64,7 @@ test('navigation tabs map to existing views, including calculus and geometry', (
   assert.deepEqual([...tabs].sort(), [...views].sort());
   assert.ok(tabs.includes('calculus'));
   assert.ok(tabs.includes('geometry'));
-  assert.match(app, /'calculus'/);
+  assert.match(app, /knownViews\.includes\(initialView\)/);
 });
 
 test('application bootstrap binds systems examples and leaves later modules active', () => {
