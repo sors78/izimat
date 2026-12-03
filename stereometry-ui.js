@@ -9,7 +9,7 @@ import { createPlaneByEquation, comparePlanes } from './plane-engine.js';
 import { threePlaneIntersection } from './spatial-engine.js';
 import { intersectPolyhedron, intersectCurvedSolid, triangulateSection } from './section-engine.js';
 import { dot3, cross3, norm3, angleBetween3 } from './spatial-engine.js';
-import { saveProject, listProjects, loadProject, duplicateProject, deleteProject, addProjectHistory, getProjectHistory, exportProject, importProject } from './project-storage.js';
+import { saveProject, listProjects, loadProject, duplicateProject, deleteProject, addProjectHistory, getProjectHistory, saveSetting, getSetting, exportProject, importProject } from './project-storage.js';
 import { solveSolidTask, solveMissingSolidParameter } from './geometry-solver.js';
 import { ConstructionWorkspace } from './construction-workspace.js';
 
@@ -99,13 +99,13 @@ export function mountStereometry(host) {
   }
   async function saveCurrent(){
     if(!model)buildModel();const name=prompt('Название проекта','Моя стереометрия')||'Моя стереометрия';
-    currentProjectId=await saveProject({id:currentProjectId||undefined,name,type:'stereometry',solid:{type:model.type,parameters:model.parameters},plane:currentPlane?{A:number('section-A'),B:number('section-B'),C:number('section-C'),D:number('section-D')}:null,workspace:workspace.serialize()});
+    currentProjectId=await saveProject({id:currentProjectId||undefined,name,type:'stereometry',solid:{type:model.type,parameters:model.parameters},plane:currentPlane?{A:number('section-A'),B:number('section-B'),C:number('section-C'),D:number('section-D')}:null,workspace:workspace.serialize(),camera:renderer?.getState().camera||null,display:{renderMode:renderer?.renderMode||'solid'}});
     await addProjectHistory(currentProjectId,'Сохранение', {solid:model.type,workspace:workspace.serialize()});status('Проект сохранён в локальной базе данных.');await renderProjects();
   }
   async function openProject(id){
     const p=await loadProject(id);if(!p)throw new Error('Проект не найден');currentProjectId=id;
     $('#stereo-solid').value=p.solid.type;renderParams();for(const [k,v] of Object.entries(p.solid.parameters||{})){const input=$('#param-'+k);if(input)input.value=input.dataset.json==='true'?JSON.stringify(v):v;}
-    buildModel();if(p.workspace)workspace.restore(p.workspace);renderWorkspace();
+    buildModel();if(p.workspace)workspace.restore(p.workspace);renderWorkspace();if(p.camera||p.display)renderer?.setState({...p.camera?{camera:p.camera}:{},...p.display||{}});
     if(p.plane){for(const [k,v] of Object.entries(p.plane)){const input=$('#section-'+k);if(input)input.value=v;}renderSection();}
     status('Проект открыт. Параметры и построения восстановлены.');
   }
@@ -164,5 +164,7 @@ export function mountStereometry(host) {
   $('#stereo-export-png').addEventListener('click',()=>{try{renderer.render();renderer.renderer.domElement.toBlob(blob=>{if(blob)download('izimat-3d.png',blob);});}catch(e){status(e.message);}});
   $('#stereo-export-pdf').addEventListener('click',()=>exportPdf().catch(e=>status(e.message)));
   renderParams();renderWorkspace();renderProjects().catch(e=>status(e.message));renderVectors();
+  getSetting('stereo.view',null).then(state=>{if(state)renderer?.setState(state);}).catch(e=>status(e.message));
+  host.addEventListener('focusout',()=>{if(renderer)saveSetting('stereo.view',renderer.getState()).catch(()=>{});});
   return {dispose:()=>renderer?.dispose(),workspace};
 }
