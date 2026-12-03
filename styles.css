@@ -527,3 +527,39 @@ main { order: 0; }
   #view-calc .key { min-height:42px; }
   #view-calc .history-section { max-height:70px; }
 }
+
+
+/* ORANGE MATH 1.3.1 — iPad scientific calculator layout */
+@media (min-width: 700px) and (orientation: landscape) {
+  html, body { background: #000; }
+  .app-shell { max-width: 1600px; margin: 0 auto; padding: 0 18px calc(10px + var(--safe-bottom)); }
+  .topbar { height: 48px; border-bottom: 1px solid rgba(255,255,255,.10); }
+  .calculator-layout { display:flex; flex-direction:column; gap:12px; }
+  .calc-workspace { width:100%; }
+  .display-card { min-height:110px; padding:10px 20px 8px; background:#000; border:0; border-radius:0; }
+  .display-topline { opacity:.55; }
+  .expression-input { text-align:right; font-size:clamp(34px,6vw,76px); min-height:66px; margin:0; }
+  .display-divider { display:none; }
+  .result-line { justify-content:flex-end; min-height:25px; }
+  .result-label, .copy-btn, #calc-error { display:none; }
+  .result-line output { font-size:clamp(18px,2.4vw,30px); color:#aeb3bd; }
+  .calc-control-stack { display:block; }
+  .keypad { background:transparent; border:0; padding:8px 4px; }
+  .keypad-top { margin-bottom:8px; }
+  .key-grid.scientific-grid { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); grid-template-rows:repeat(5,minmax(66px,1fr)); gap:clamp(7px,1.1vw,15px); }
+  .key-grid .key { width:100%; aspect-ratio:1/1; min-height:0; max-height:clamp(66px,8.5vw,116px); border:0; border-radius:50%; background:#303033; color:#f5f5f7; font-size:clamp(15px,2.25vw,29px); font-weight:400; padding:2px; }
+  .key-grid .key.function-key { background:#202023; }
+  .key-grid .key.utility { background:#a7a7aa; color:#101014; font-size:clamp(14px,2vw,25px); }
+  .key-grid .key.operator, .key-grid .key.equals { background:#f6a137; color:#fff; border:0; font-size:clamp(22px,3vw,38px); box-shadow:none; }
+  .keypad-foot { display:none; }
+  .history-section { margin-top:12px; }
+}
+@media (min-width: 700px) and (orientation: portrait) {
+  .key-grid.scientific-grid { grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:repeat(10,minmax(48px,1fr)); gap:8px; }
+  .key-grid .key { aspect-ratio:1/1; border-radius:50%; min-height:0; font-size:clamp(14px,2.4vw,23px); }
+}
+@media (max-width: 699px) {
+  .key-grid.scientific-grid { grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:repeat(10, minmax(48px,1fr)); gap:6px; }
+  .key-grid .key { aspect-ratio:1/1; min-height:0; border-radius:50%; font-size:clamp(13px,3.8vw,19px); padding:2px; }
+  .keypad { padding:8px; }
+}

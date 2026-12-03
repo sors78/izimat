@@ -29,3 +29,6 @@ ORANGE MATH PWA v1.3.0 — GITHUB READY
 Для установки и Service Worker нужен HTTPS (GitHub Pages подходит).
 
 ТЕСТЫ (не нужны для публикации): Node.js 18+ и команда npm test.
+
+
+GitHub upload: upload ALL files from this archive directly into the repository root. index.html must be in the root.
