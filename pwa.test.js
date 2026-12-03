@@ -21,7 +21,7 @@ test('PWA manifest is valid JSON and references existing app icons', () => {
 test('service worker caches all runtime modules and has a versioned cache key', () => {
   const sw = read('service-worker.js');
   for (const file of ['./index.html','./styles.css','./app.js','./math-engine.js','./geometry-engine.js','./manifest.webmanifest']) assert.ok(sw.includes(`'${file}'`), `cached ${file}`);
-  assert.match(sw, /izimat-shell-v2\.0\.0/);
+  assert.match(sw, /izimat-shell-v2\.0\.1/);
 });
 
 test('navigation tabs map to existing views, including calculus and geometry', () => {
@@ -33,6 +33,22 @@ test('navigation tabs map to existing views, including calculus and geometry', (
   assert.ok(tabs.includes('calculus'));
   assert.ok(tabs.includes('geometry'));
   assert.match(app, /'calculus'/);
+});
+
+test('application bootstrap binds systems examples and leaves later modules active', () => {
+  const app = read('app.js');
+  const html = read('index.html');
+  const css = read('styles.css');
+  assert.match(app, /\$\$\('\[data-system-a\]'\)\.forEach/);
+  assert.doesNotMatch(app, /\$\('\[data-system-a\]'\)\.forEach/);
+  assert.match(app, /function calculateDerivativeCurrent\(\)/);
+  assert.match(app, /function plotFunction\(\)/);
+  assert.match(app, /\$\('#about-btn'\)\.addEventListener/);
+  assert.match(html, /<textarea id="expression"[^>]*wrap="off"/);
+  assert.ok((html.match(/class="solver-keypad"/g) || []).length >= 5);
+  assert.match(app, /function renderSolverKeypads\(\)/);
+  assert.match(app, /solver-fn-toggle/);
+  assert.match(css, /\.expression-input\s*\{[^}]*overflow-x:\s*auto/s);
 });
 
 test('calculus example buttons set their stated integration limits', () => {
@@ -47,12 +63,12 @@ test('calculus example buttons set their stated integration limits', () => {
   assert.match(read('app.js'), /button\.dataset\.integralTo/);
 });
 
-test('version metadata is consistent at 2.0.0', () => {
+test('version metadata is consistent at 2.0.1', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('index.html');
-  assert.equal(pkg.version, '2.0.0');
-  assert.match(html, /IZIMAT\s*<b>v2\.0\.0<\/b>/);
-  assert.match(html, /ВЕРСИЯ 2\.0\.0/);
+  assert.equal(pkg.version, '2.0.1');
+  assert.match(html, /IZIMAT\s*<b>v2\.0\.1<\/b>/);
+  assert.match(html, /ВЕРСИЯ 2\.0\.1/);
 });
 
 test('mobile and tablet responsive breakpoints exist', () => {
