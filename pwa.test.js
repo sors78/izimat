@@ -19,10 +19,14 @@ test('PWA manifest is valid JSON and references existing app icons', () => {
   for (const icon of manifest.icons) assert.ok(existsSync(resolve(root, icon.src.replace(/^\.\//, ''))), `${icon.src} exists`);
 });
 
-test('service worker caches all runtime modules and has a versioned cache key', () => {
-  const sw = read('service-worker.js');
-  for (const file of ['./index.html','./styles.css','./app.js','./math-engine.js','./geometry-engine.js','./manifest.webmanifest']) assert.ok(sw.includes(`'${file}'`), `cached ${file}`);
-  assert.match(sw, /izimat-shell-v3\.0\.0/);
+test('Workbox service worker precaches runtime assets and waits for user-approved activation', () => {
+  const sw = read('src/sw.js');
+  const config = read('vite.config.js');
+  assert.ok(sw.includes('precacheAndRoute(self.__WB_MANIFEST)'));
+  assert.ok(sw.includes('cleanupOutdatedCaches()'));
+  assert.ok(sw.includes("event.data.type === 'SKIP_WAITING'"));
+  assert.ok(config.includes("globPatterns: ['**/*.{html,js,css,svg,png,webmanifest,woff2,ttf}']"));
+  assert.ok(config.includes("registerType: 'prompt'"));
 });
 
 test('navigation tabs map to existing views, including calculus and geometry', () => {
@@ -68,7 +72,7 @@ test('version metadata is consistent at 3.0.0', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('index.html');
   assert.equal(pkg.version, '3.0.0');
-  assert.match(html, /IZIMAT\s*<b>v2\.0\.3<\/b>/);
+  assert.match(html, /IZIMAT\s*<b>v3\.0\.0<\/b>/);
   assert.match(html, /ВЕРСИЯ 3.0.0/);
 });
 
