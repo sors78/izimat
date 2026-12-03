@@ -1,9 +1,19 @@
 /* IZIMAT 3.0 PRO — parametric solids and polyhedral topology. */
-import { add3, sub3, scale3, cross3, dot3, norm3, normalize3 } from './spatial-engine.js';
+import { add3, sub3, scale3, cross3, dot3, norm3, normalize3, orientation2D } from './spatial-engine.js';
 const positive=(v,n)=>{if(!Number.isFinite(v)||v<=0)throw new RangeError(n+' must be positive');return v;};
 const dist=(a,b)=>norm3(sub3(a,b));
 const uniqueEdges=faces=>{const m=new Map();faces.forEach(f=>{for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length],k=a<b?a+':'+b:b+':'+a;m.set(k,a<b?[a,b]:[b,a]);}});return [...m.values()];};
 const polygonArea3=(vertices,ids)=>{const o=vertices[ids[0]];let sum={x:0,y:0,z:0};for(let i=1;i<ids.length-1;i++)sum=add3(sum,cross3(sub3(vertices[ids[i]],o),sub3(vertices[ids[i+1]],o)));return norm3(sum)/2;};
+function assertSimplePlanarPolygon(points,normal) {
+  const axis=Math.abs(normal.x)<0.8?{x:1,y:0,z:0}:{x:0,y:1,z:0},u=normalize3(cross3(normal,axis)),v=cross3(normal,u),origin=points[0];
+  const flat=points.map(p=>{const d=sub3(p,origin);return {x:dot3(d,u),y:dot3(d,v)};});
+  const orient=(a,b,c)=>orientation2D(a,b,c),on=(a,b,p)=>Math.min(a.x,b.x)-1e-10<=p.x&&p.x<=Math.max(a.x,b.x)+1e-10&&Math.min(a.y,b.y)-1e-10<=p.y&&p.y<=Math.max(a.y,b.y)+1e-10;
+  for(let i=0;i<flat.length;i++)for(let j=i+1;j<flat.length;j++){
+    const adjacent=j===i+1||(i===0&&j===flat.length-1);if(adjacent)continue;
+    const a=flat[i],b=flat[(i+1)%flat.length],c=flat[j],d=flat[(j+1)%flat.length],o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+    if((o1===0&&on(a,b,c))||(o2===0&&on(a,b,d))||(o3===0&&on(c,d,a))||(o4===0&&on(c,d,b))||(Math.sign(o1)!==Math.sign(o2)&&Math.sign(o3)!==Math.sign(o4)))throw new RangeError('Base polygon must not self-intersect');
+  }
+}
 function orderedFace(vertices,ids,normal) {
   const center=scale3(ids.reduce((s,i)=>add3(s,vertices[i]),{x:0,y:0,z:0}),1/ids.length);
   const axis=Math.abs(normal.x)<0.8?{x:1,y:0,z:0}:{x:0,y:1,z:0};
@@ -55,8 +65,10 @@ export function createCustomPrism(base,translation) {
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,(i+1)%n+n,i+n]);
   const baseNormal=normalize3(cross3(sub3(base[1],base[0]),sub3(base[2],base[0])));
   for(const p of base)if(Math.abs(dot3(sub3(p,base[0]),baseNormal))>1e-8)throw new RangeError('Prism base vertices must be coplanar');
+  assertSimplePlanarPolygon(base,baseNormal);
+  const height=Math.abs(dot3(shift,baseNormal));if(height<=1e-10)throw new RangeError('Prism translation must not be parallel to its base');
   const model=polyhedron('custom-prism',vertices,faces,{translation:shift});
-  const height=Math.abs(dot3(shift,baseNormal)),baseArea=polygonArea3(vertices,faces[0]);
+  const baseArea=polygonArea3(vertices,faces[0]);
   const lateral=faces.slice(2).reduce((s,f)=>s+polygonArea3(vertices,f),0);
   model.properties={...model.properties,baseArea,height,lateral,volume:baseArea*height};
   return model;
@@ -65,10 +77,12 @@ export function createCustomPyramid(base,apex) {
   if(!Array.isArray(base)||base.length<3)throw new RangeError('A pyramid base needs at least three points');
   const baseNormal=normalize3(cross3(sub3(base[1],base[0]),sub3(base[2],base[0])));
   for(const p of base)if(Math.abs(dot3(sub3(p,base[0]),baseNormal))>1e-8)throw new RangeError('Pyramid base vertices must be coplanar');
+  assertSimplePlanarPolygon(base,baseNormal);
   const vertices=[...base.map(p=>({...p})),{...apex}],n=base.length,faces=[Array.from({length:n},(_,i)=>n-1-i)];
   for(let i=0;i<n;i++)faces.push([i,(i+1)%n,n]);
-  const model=polyhedron('custom-pyramid',vertices,faces);
-  const normal=normalize3(cross3(sub3(base[1],base[0]),sub3(base[2],base[0]))),height=Math.abs(dot3(sub3(apex,base[0]),normal)),baseArea=polygonArea3(vertices,faces[0]),lateral=model.properties.surface-baseArea;
+  const model=polyhedron('custom-pyramid',vertices,faces,{base:base.map(p=>({...p})),apex:{...apex}});
+  const normal=baseNormal,height=Math.abs(dot3(sub3(apex,base[0]),normal));if(height<=1e-10)throw new RangeError('Pyramid apex must not lie in its base plane');
+  const baseArea=polygonArea3(vertices,faces[0]),lateral=model.properties.surface-baseArea;
   model.properties={...model.properties,baseArea,height,lateral,volume:baseArea*height/3};
   return model;
 }
@@ -104,6 +118,8 @@ function regularPolyhedron(type,a) {
 }
 export function createSolid(type,params={}) {
   const p=params;
+  if(type==='custom-prism'){const model=createCustomPrism(p.base,p.translation);model.type=type;model.parameters={base:p.base.map(v=>({...v})),translation:{...p.translation}};return model;}
+  if(type==='custom-pyramid'){const model=createCustomPyramid(p.base,p.apex);model.type=type;model.parameters={base:p.base.map(v=>({...v})),apex:{...p.apex}};return model;}
   if(type==='cube') {const a=positive(p.a??1,'Edge'),m=createCustomPrism([{x:-a/2,y:-a/2,z:-a/2},{x:a/2,y:-a/2,z:-a/2},{x:a/2,y:a/2,z:-a/2},{x:-a/2,y:a/2,z:-a/2}],{x:0,y:0,z:a});m.type='cube';m.parameters={a};return m;}
   if(type==='cuboid') {const a=positive(p.a??2,'Length'),b=positive(p.b??1.5,'Width'),c=positive(p.c??1,'Height'),m=createCustomPrism([{x:-a/2,y:-b/2,z:-c/2},{x:a/2,y:-b/2,z:-c/2},{x:a/2,y:b/2,z:-c/2},{x:-a/2,y:b/2,z:-c/2}],{x:0,y:0,z:c});m.type='cuboid';m.parameters={a,b,c};return m;}
   if(type==='prism-triangle'){const m=regularPrism(3,p.a??1,p.h??2);m.type=type;return m;}
@@ -135,6 +151,7 @@ export const SOLID_CATALOG = Object.freeze([
   {id:'prism-hexagon',name:'Правильная шестиугольная призма',fields:['a','h']},{id:'prism',name:'Правильная n-угольная призма',fields:['n','a','h']},
   {id:'pyramid-triangle',name:'Треугольная пирамида',fields:['a','h']},{id:'pyramid-square',name:'Четырёхугольная пирамида',fields:['a','h']},
   {id:'pyramid',name:'Правильная n-угольная пирамида',fields:['n','a','h']},{id:'pyramid-frustum',name:'Усечённая правильная пирамида',fields:['n','a','b','h']},
+  {id:'custom-prism',name:'Произвольная призма (по вершинам)',fields:['base','translation']},{id:'custom-pyramid',name:'Произвольная пирамида (по вершинам)',fields:['base','apex']},
   {id:'tetrahedron',name:'Правильный тетраэдр',fields:['a']},{id:'octahedron',name:'Октаэдр',fields:['a']},{id:'icosahedron',name:'Икосаэдр',fields:['a']},{id:'dodecahedron',name:'Додекаэдр',fields:['a']},
   {id:'cylinder',name:'Цилиндр',fields:['r','h']},{id:'oblique-cylinder',name:'Наклонный цилиндр',fields:['r','shiftX','shiftY','shiftZ']},
   {id:'cone',name:'Конус',fields:['r','h']},{id:'truncated-cone',name:'Усечённый конус',fields:['r','topRadius','h']},{id:'sphere',name:'Шар / сфера',fields:['r']}
