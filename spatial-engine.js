@@ -171,7 +171,7 @@ export function areCoplanar3(a, b, c, d, tolerance = DEFAULT_TOLERANCE) {
 }
 export function orientedVolume6(u, v, w) { return dot3(u, cross3(v, w)); }
 /** Signed volume uses the usual right-handed coordinate convention; robust-predicates orient3d has the opposite sign. */
-export function signedTetrahedronVolume(a, b, c, d) { return -orientation3D(a, b, c, d) / 6; }
+export function signedTetrahedronVolume(a, b, c, d) { return orientation3D(a, b, c, d) / 6; }
 export function pointOnLine3(p, line, tolerance = DEFAULT_TOLERANCE) {
   p = point(p, 'point');
   const direction = vector(line?.direction, 'line.direction');
