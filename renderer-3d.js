@@ -19,7 +19,7 @@ export class Geometry3DRenderer {
     const fill=new THREE.DirectionalLight(0xffffff,0.85);fill.position.set(-5,4,3);this.scene.add(fill);
     const grid=new THREE.GridHelper(12,24,0x8c929d,0x555b65);grid.rotation.x=Math.PI/2;grid.position.z=-0.015;grid.material.transparent=true;grid.material.opacity=.35;this.scene.add(grid);
     const axes=new THREE.AxesHelper(3);axes.rotation.x=Math.PI/2;this.scene.add(axes);
-    this.scene.add(this.solidRoot);this.constructionRoot=new THREE.Group();this.scene.add(this.constructionRoot);this.planeObjects=new Map();this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();
+    this.scene.add(this.solidRoot);this.renderMode='solid';this.selectedOverlay=null;this.constructionRoot=new THREE.Group();this.scene.add(this.constructionRoot);this.planeObjects=new Map();this.raycaster=new THREE.Raycaster();this.raycaster.params.Line.threshold=.12;this.raycaster.params.Points.threshold=.12;this.pointer=new THREE.Vector2();
     this.transform=new TransformControls(this.camera,this.renderer.domElement);this.scene.add(this.transform.getHelper());
     this.transform.addEventListener('dragging-changed',e=>{this.controls.enabled=!e.value;});
     this.transform.addEventListener('mouseUp',()=>{const object=this.transform.object;if(object?.userData?.constructionId){const p=object.position;this.onMoveEnd(object.userData.constructionId,{x:p.x,y:p.y,z:p.z});this.activeConstructionId=null;}});
@@ -27,27 +27,35 @@ export class Geometry3DRenderer {
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.render();
   }
   _remove(node){if(!node)return;node.traverse?.(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose?.();});this.scene.remove(node);}
-  clearSolid(){this.transform.detach();for(const child of [...this.solidRoot.children])this._remove(child);this.solidRoot.clear();this.objects=[];}
+  clearSolid(){if(this.selectedOverlay)this._remove(this.selectedOverlay);this.selectedOverlay=null;this.transform.detach();this.solidMesh=null;this.solidEdges=null;this.solidVertices=null;for(const child of [...this.solidRoot.children])this._remove(child);this.solidRoot.clear();this.objects=[];}
   _meshFromPolyhedron(model){
     const positions=[];for(const face of model.faces||[]){for(let i=1;i<face.length-1;i++){for(const id of [face[0],face[i],face[i+1]]){const p=model.vertices[id];positions.push(p.x,p.y,p.z);}}}
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();
     const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xf28a3a,metalness:.08,roughness:.48,side:THREE.DoubleSide}));
-    const edgePositions=[];for(const [a,b] of model.edges){const p=model.vertices[a],q=model.vertices[b];edgePositions.push(p.x,p.y,p.z,q.x,q.y,q.z);}const edgeGeometry=new THREE.BufferGeometry();edgeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(edgePositions,3));const edges=new THREE.LineSegments(edgeGeometry,new THREE.LineBasicMaterial({color:0x282b31,linewidth:1}));
+    const edgePositions=[];for(const [a,b] of model.edges){const p=model.vertices[a],q=model.vertices[b];edgePositions.push(p.x,p.y,p.z,q.x,q.y,q.z);}const edgeGeometry=new THREE.BufferGeometry();edgeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(edgePositions,3));const edges=new THREE.LineSegments(edgeGeometry,new THREE.LineBasicMaterial({color:0x282b31,linewidth:1}));edges.userData={kind:'edge'};
     const group=new THREE.Group();group.add(mesh,edges);
     const vertexPositions=(model.vertices||[]).flatMap(p=>[p.x,p.y,p.z]),vg=new THREE.BufferGeometry();vg.setAttribute('position',new THREE.Float32BufferAttribute(vertexPositions,3));
-    group.add(new THREE.Points(vg,new THREE.PointsMaterial({color:0x22252b,size:.075,sizeAttenuation:true})));
-    mesh.userData={selectable:true,kind:'face',model};this.objects=[mesh];return group;
+    const vertices=new THREE.Points(vg,new THREE.PointsMaterial({color:0x22252b,size:.09,sizeAttenuation:true}));vertices.userData={kind:'vertex',model};group.add(vertices);;
+    mesh.userData={selectable:true,kind:'face',model};this.objects=[mesh,edges,vertices];this.solidMesh=mesh;this.solidEdges=edges;this.solidVertices=vertices;this._applyRenderMode();return group;
   }
   _meshFromCurved(model){
     const p=model.parameters||{};let geometry;
     if(model.kind==='sphere')geometry=new THREE.SphereGeometry(p.r||1,48,32);
     else if(model.kind==='cylinder')geometry=new THREE.CylinderGeometry(p.r||1,p.r||1,p.h||2,48,1,false);
     else geometry=new THREE.CylinderGeometry(p.topRadius||0,p.r||1,p.h||2,48,1,false);
-    geometry.rotateX(Math.PI/2);if(model.kind!=='sphere')geometry.translate(0,0,(p.h||2)/2);
+    geometry.rotateX(Math.PI/2);if(model.kind!=='sphere'){const shift=p.shift||{x:0,y:0,z:p.h||2},length=Math.hypot(shift.x,shift.y,shift.z)||1;geometry.scale(1,1,length/(p.h||2));geometry.translate(0,0,length/2);geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(shift.x,shift.y,shift.z).normalize()));}
     const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xf28a3a,roughness:.5,metalness:.05,side:THREE.DoubleSide}));
     const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),new THREE.LineBasicMaterial({color:0x33363d}));
-    mesh.userData={selectable:true,kind:'surface',model};this.objects=[mesh];const g=new THREE.Group();g.add(mesh,edges);return g;
+    edges.userData={kind:'edge'};mesh.userData={selectable:true,kind:'surface',model};this.objects=[mesh,edges];this.solidMesh=mesh;this.solidEdges=edges;this.solidVertices=null;this._applyRenderMode();const g=new THREE.Group();g.add(mesh,edges);return g;
   }
+  _applyRenderMode(){
+    const mesh=this.solidMesh,edges=this.solidEdges,vertices=this.solidVertices;if(!mesh)return;
+    mesh.visible=['solid','wireframe','transparent'].includes(this.renderMode);mesh.material.wireframe=this.renderMode==='wireframe';mesh.material.transparent=this.renderMode==='transparent';mesh.material.opacity=this.renderMode==='transparent'?.2:1;mesh.material.needsUpdate=true;
+    if(edges)edges.visible=['solid','wireframe','transparent','hidden-edges','edges'].includes(this.renderMode);
+    if(vertices)vertices.visible=['solid','wireframe','transparent','vertices','labels'].includes(this.renderMode);
+    this.render();
+  }
+  setRenderMode(mode){const supported=['solid','wireframe','transparent','hidden-edges','edges','vertices','labels'];if(!supported.includes(mode))throw new RangeError('Unsupported render mode');this.renderMode=mode;this._applyRenderMode();}
   setSolid(model){
     this.clearSolid();this.model=model;
     const group=model.kind==='polyhedron'?this._meshFromPolyhedron(model):this._meshFromCurved(model);
@@ -62,9 +70,9 @@ export class Geometry3DRenderer {
       if(object.kind==='segment'||object.kind==='line'||object.kind==='derived-line'||object.kind==='vector'){
         const a=object.kind==='vector'?object.origin:object.kind==='segment'?byId.get(object.parents[0])?.position:object.point;
         const b=object.kind==='vector'?{x:a.x+object.components.x,y:a.y+object.components.y,z:a.z+object.components.z}:object.kind==='segment'?byId.get(object.parents[1])?.position:null;
-        if(!a)continue;const direction=object.kind==='segment'?new THREE.Vector3(b.x-a.x,b.y-a.y,b.z-a.z):new THREE.Vector3(object.direction?.x??0,object.direction?.y??0,object.direction?.z??0);
-        const start=new THREE.Vector3(a.x,a.y,a.z),end=object.kind==='segment'?new THREE.Vector3(b.x,b.y,b.z):start.clone().add(direction.normalize().multiplyScalar(5));
-        const points=object.kind==='segment'?[start,end]:[start.clone().addScaledVector(direction.clone().normalize(),-5),end];
+        if(!a)continue;const direction=object.kind==='segment'||object.kind==='vector'?new THREE.Vector3(b.x-a.x,b.y-a.y,b.z-a.z):new THREE.Vector3(object.direction?.x??0,object.direction?.y??0,object.direction?.z??0);
+        const start=new THREE.Vector3(a.x,a.y,a.z),end=object.kind==='segment'||object.kind==='vector'?new THREE.Vector3(b.x,b.y,b.z):start.clone().add(direction.clone().normalize().multiplyScalar(5));
+        const points=object.kind==='segment'||object.kind==='vector'?[start,end]:[start.clone().addScaledVector(direction.clone().normalize(),-5),end];
         this.constructionRoot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:object.kind==='vector'?0x24b58a:0xe5a34c})));continue;
       }
       if(object.kind==='circle'){const points=[];for(let i=0;i<64;i++){const t=2*Math.PI*i/64;points.push(new THREE.Vector3(object.radius*Math.cos(t),object.radius*Math.sin(t),0));}const mesh=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x24b58a}));mesh.position.set(object.center.x,object.center.y,object.center.z);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(object.normal.x,object.normal.y,object.normal.z));this.constructionRoot.add(mesh);}
@@ -116,8 +124,11 @@ export class Geometry3DRenderer {
     this.raycaster.setFromCamera(this.pointer,this.camera);const constructionHits=this.raycaster.intersectObjects([...this.constructionMeshes.values()],false);
     if(constructionHits.length){const hit=constructionHits[0];this.activeConstructionId=hit.object.userData.constructionId;this.transform.attach(hit.object);this.onSelect({kind:'construction-point',constructionId:this.activeConstructionId,point:{x:hit.point.x,y:hit.point.y,z:hit.point.z}});return;}
     const hits=this.raycaster.intersectObjects(this.objects,false);
-    if(hits.length){const hit=hits[0];this.onSelect({kind:hit.object.userData.kind||'object',faceIndex:hit.faceIndex??null,point:{x:hit.point.x,y:hit.point.y,z:hit.point.z}});}
+    if(hits.length){const hit=hits[0],kind=hit.object.userData.kind||'object';
+      if(kind==='face'&&hit.face){this.clearSelection();const position=hit.object.geometry.attributes.position,coords=[hit.face.a,hit.face.b,hit.face.c].flatMap(id=>[position.getX(id),position.getY(id),position.getZ(id)]),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));g.computeVertexNormals();this.selectedOverlay=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x24b58a,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));this.scene.add(this.selectedOverlay);}
+      this.onSelect({kind,faceIndex:hit.faceIndex??null,point:{x:hit.point.x,y:hit.point.y,z:hit.point.z}});}
   }
+  clearSelection(){if(this.selectedOverlay){this._remove(this.selectedOverlay);this.selectedOverlay=null;}}
   resize(){if(!this.host.isConnected)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);this.render();}
   render(){if(!this.renderer)return;this.renderer.render(this.scene,this.camera);}
   dispose(){this.resizeObserver?.disconnect();this.transform?.detach();this.controls?.dispose();this.renderer?.dispose();this.clearSolid();this.clearPlane();this.host.replaceChildren();}
