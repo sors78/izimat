@@ -81,10 +81,8 @@ test('mobile and tablet responsive breakpoints exist', () => {
 
 test('all multi-example bindings use querySelectorAll and cannot abort app bootstrap', () => {
   const app = read('app.js');
-  const derivative = app.split(/\r?\n/).find(line => line.includes('[data-derivative-example]'));
-  const integral = app.split(/\r?\n/).find(line => line.includes('[data-integral-example]'));
-  assert.ok(derivative.trimStart().startsWith("$$("));
-  assert.ok(integral.trimStart().startsWith("$$("));
+  assert.ok(app.includes("$$('[data-derivative-example]').forEach"));
+  assert.ok(app.includes("$$('[data-integral-example]').forEach"));
   assert.ok(app.includes("$('#about-btn').addEventListener"));
   assert.ok(app.includes("$$('[data-geo-mode]').forEach"));
 });
