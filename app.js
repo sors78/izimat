@@ -1,4 +1,4 @@
-import { calculate, solveEquation, solveLinearSystem, formatNumber, differentiate, integrateDefinite, evaluateDerivative } from './math-engine.js';
+import { calculate, solveEquation, solveLinearSystem, formatNumber, formatMathNotation, differentiate, integrateDefinite, evaluateDerivative, stringifyAst } from './math-engine.js';
 import { triangle as solveTriangleGeometry, coordinateGeometry, vectorGeometry, solidGeometry } from './geometry-engine.js';
 
 const advancedMath = { differentiate, integrateDefinite, evaluateDerivative };
@@ -66,7 +66,7 @@ function renderTemplateBuilder() {
     const caption = document.createElement('span'); caption.textContent = field.label;
     const slot = document.createElement('button'); slot.type = 'button'; slot.className = 'template-slot';
     const value = state.template.values[field.key];
-    slot.textContent = value || '□';
+    slot.textContent = formatMathNotation(value || '□');
     slot.classList.toggle('active', state.activeSlot === field.key);
     slot.classList.toggle('filled', Boolean(value));
     slot.setAttribute('aria-label', `${field.label}: ${value || 'пусто'}. Нажмите для ввода`);
@@ -76,7 +76,7 @@ function renderTemplateBuilder() {
   if (state.template.type === 'powerExpression') {
     const snippets = document.createElement('div'); snippets.className = 'template-actions';
     const choices = state.activeSlot === 'power'
-      ? [['log₂(', 'log₂'], ['log₁₀(', 'log₁₀'], ['ln(', 'ln'], ['√(', '√']]
+      ? [['log₂(', 'log₂'], ['log₁₀(', 'log₁₀'], ['log_', 'logₐ'], ['ln(', 'ln'], ['√(', '√']]
       : state.activeSlot === 'base' ? [['x', 'x'], ['e', 'e'], ['pi', 'π']] : [];
     choices.forEach(([token,label]) => {
       const chip = document.createElement('button'); chip.type='button'; chip.className='template-cancel'; chip.textContent=label;
@@ -85,7 +85,7 @@ function renderTemplateBuilder() {
     if (choices.length) host.append(snippets);
   }
   const help = document.createElement('p'); help.className = 'template-help';
-  help.textContent = state.activeSlot ? 'Выбрано поле. Вводите число или выражение. Для логарифма используйте кнопки ниже; завершайте аргумент скобкой ).' : 'Нажмите на квадрат, чтобы выбрать поле для ввода.';
+  help.textContent = state.activeSlot ? 'Выбрано поле. Для логарифма с любым основанием нажмите logₐ, введите основание, затем (аргумент). Например: log_5(25). Закрывайте все скобки.' : 'Нажмите на квадрат, чтобы выбрать поле для ввода.';
   const actions = document.createElement('div'); actions.className = 'template-actions';
   const insert = document.createElement('button'); insert.type = 'button'; insert.className = 'template-insert'; insert.textContent = 'Вставить в выражение';
   const complete = def.fields.every(field => String(state.template.values[field.key] || '').trim().length > 0);
@@ -155,7 +155,7 @@ function renderHistory() {
   }
   for (const item of state.history) {
     const button = document.createElement('button'); button.className = 'history-item'; button.type = 'button';
-    const expression = document.createElement('span'); expression.className = 'history-expression'; expression.textContent = item.expression;
+    const expression = document.createElement('span'); expression.className = 'history-expression'; expression.textContent = formatMathNotation(item.expression);
     const result = document.createElement('span'); result.className = 'history-value'; result.textContent = `= ${item.result}`;
     button.append(expression, result);
     button.addEventListener('click', () => { $('#expression').value = item.expression; $('#expression').focus(); calculateCurrent(); window.scrollTo({ top:0, behavior:'smooth' }); });
@@ -164,7 +164,7 @@ function renderHistory() {
 }
 function setSteps(target, steps) {
   target.replaceChildren();
-  for (const step of steps || []) { const li=document.createElement('li'); li.textContent=step; target.append(li); }
+  for (const step of steps || []) { const li=document.createElement('li'); li.textContent=formatMathNotation(step); target.append(li); }
 }
 function setTag(target, text, kind='') {
   target.textContent = text; target.className = `result-tag${kind ? ` ${kind}` : ''}`;
@@ -323,29 +323,65 @@ $$('[data-equation]').forEach(button=>button.addEventListener('click',()=>{$('#e
 $('#solve-system').addEventListener('click',solveSystemCurrent);
 $('#system-equation-1').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();solveSystemCurrent();}});
 $('#system-equation-2').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();solveSystemCurrent();}});
-$$('[data-system-a]').forEach(button=>button.addEventListener('click',()=>{$('#system-equation-1').value=button.dataset.systemA;$('#system-equation-2').value=button.dataset.systemB;solveSystemCurrent();}));
-// Geometry Beta: algorithmic 2D constructions, measurements and function plots.
+$('[data-system-a]').forEach(button=>button.addEventListener('click',()=>{$('#system-equation-1').value=button.dataset.systemA;$('#system-equation-2').value=button.dataset.systemB;solveSystemCurrent();}));
+// Calculus tools: symbolic differentiation and adaptive Simpson integration.
+function showCalculusError(target,message){$(target).textContent=message;}
+function calculateDerivativeCurrent(){
+  showCalculusError('#derivative-error','');
+  try{
+    const source=$('#derivative-expression').value.trim(),atText=$('#derivative-at').value.trim();
+    if(!source)throw Error('Введите функцию для дифференцирования');
+    if(!atText)throw Error('Укажите точку, в которой нужно вычислить производную');
+    const at=Number(atText);if(!Number.isFinite(at))throw Error('Точка должна быть конечным числом');
+    const derivative=stringifyAst(differentiate(source,'x',{angleMode:state.angleMode}));
+    const value=evaluateDerivative(source,at,{angleMode:state.angleMode});
+    $('#derivative-formula').textContent='f′(x) = '+formatMathNotation(derivative);
+    $('#derivative-value').textContent=`f′(${formatNumber(at,8)}) = ${formatNumber(value,12)}`;
+    $('#derivative-result').hidden=false;
+  }catch(err){$('#derivative-result').hidden=true;showCalculusError('#derivative-error',err instanceof Error?err.message:'Не удалось вычислить производную');}
+}
+function calculateIntegralCurrent(){
+  showCalculusError('#integral-error','');
+  try{
+    const source=$('#integral-expression').value.trim(),fromText=$('#integral-from').value.trim(),toText=$('#integral-to').value.trim();
+    if(!source)throw Error('Введите подынтегральную функцию');
+    if(!fromText||!toText)throw Error('Укажите оба предела интегрирования');
+    const from=Number(fromText),to=Number(toText);if(!Number.isFinite(from)||!Number.isFinite(to))throw Error('Пределы должны быть конечными числами');
+    const value=integrateDefinite(source,from,to,{angleMode:state.angleMode});
+    $('#integral-value').textContent=`∫[${formatNumber(from,8)}; ${formatNumber(to,8)}] ${formatMathNotation(source)} dx ≈ ${formatNumber(value,12)}`;
+    $('#integral-result').hidden=false;
+  }catch(err){$('#integral-result').hidden=true;showCalculusError('#integral-error',err instanceof Error?err.message:'Не удалось вычислить интеграл');}
+}
+$('#calculate-derivative').addEventListener('click',calculateDerivativeCurrent);
+$('#derivative-expression').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();calculateDerivativeCurrent();}});
+$('#derivative-at').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();calculateDerivativeCurrent();}});
+$('#calculate-integral').addEventListener('click',calculateIntegralCurrent);
+$('#integral-expression').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();calculateIntegralCurrent();}});
+$('[data-derivative-example]').forEach(button=>button.addEventListener('click',()=>{$('#derivative-expression').value=button.dataset.derivativeExample;calculateDerivativeCurrent();}));
+$('[data-integral-example]').forEach(button=>button.addEventListener('click',()=>{$('#integral-expression').value=button.dataset.integralExample;if(button.dataset.integralFrom!==undefined)$('#integral-from').value=button.dataset.integralFrom;if(button.dataset.integralTo!==undefined)$('#integral-to').value=button.dataset.integralTo;calculateIntegralCurrent();}));
+// Geometry workspace: validated 2D constructions, measurements and function plots.
 const geoState={mode:'shapes',points:[],scale:25};
 const geoSvg=$('#geo-svg'), geoGrid=$('#geo-grid'), geoDrawing=$('#geo-drawing');
 function svgEl(tag,attrs={},parent=geoDrawing){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));parent.append(n);return n;}
 function geoText(x,y,text,parent=geoDrawing){const n=svgEl('text',{x,y,fill:'currentColor','font-size':13,'text-anchor':'middle'},parent);n.textContent=text;return n;}
 function drawGrid(){geoGrid.replaceChildren();const ox=320,oy=220,unit=32;for(let x=0;x<=640;x+=unit)svgEl('line',{x1:x,y1:0,x2:x,y2:440,stroke:'currentColor','stroke-opacity':x===ox?.42:.10,'stroke-width':x===ox?2:1},geoGrid);for(let y=0;y<=440;y+=unit)svgEl('line',{x1:0,y1:y,x2:640,y2:y,stroke:'currentColor','stroke-opacity':y===oy?.42:.10,'stroke-width':y===oy?2:1},geoGrid);svgEl('path',{d:`M ${ox} 8 V 432 M 8 ${oy} H 632`,stroke:'currentColor','stroke-width':2,fill:'none'},geoGrid);svgEl('path',{d:`M ${ox-5} 17 L ${ox} 8 L ${ox+5} 17 M 623 ${oy-5} L 632 ${oy} L 623 ${oy+5}`,stroke:'currentColor','stroke-width':2,fill:'none'},geoGrid);for(let i=-9;i<=9;i++){if(i===0)continue;const x=ox+i*unit,y=oy-i*unit;svgEl('line',{x1:x,y1:oy-4,x2:x,y2:oy+4,stroke:'currentColor','stroke-width':1.4},geoGrid);svgEl('line',{x1:ox-4,y1:y,x2:ox+4,y2:y,stroke:'currentColor','stroke-width':1.4},geoGrid);geoText(x,oy+16,String(i),geoGrid);geoText(ox-13,y+4,String(i),geoGrid);}geoText(ox-10,oy+16,'0',geoGrid);geoText(625,oy-12,'X',geoGrid);geoText(ox+14,17,'Y',geoGrid);}
 function metric(label,value){const d=document.createElement('div');d.className='geo-metric';const a=document.createElement('span');a.textContent=label;const b=document.createElement('strong');b.textContent=value;d.append(a,b);return d;}
-function shapeFields(){const type=$('#geo-shape').value,host=$('#geo-shape-params');host.replaceChildren();const defs=type==='circle'?[['r','Радиус',4]]:type==='square'?[['a','Сторона',5]]:type==='triangle'?[['a','Сторона a',5],['b','Сторона b',6],['c','Сторона c',7]]:type==='trapezoid'?[['a','Основание a',8],['b','Основание b',4],['h','Высота',3]]:type==='regular'?[['n','Количество сторон',6],['a','Сторона',3]]:[['a','Ширина / сторона',6],['b','Высота',4]];defs.forEach(([id,label,val])=>{const l=document.createElement('label');l.className='geo-param';l.textContent=label;const input=document.createElement('input');input.type='number';input.id='geo-'+id;input.min=id==='n'?3:.1;input.max=id==='n'?20:100;input.step=id==='n'?1:.1;input.value=val;input.addEventListener('input',drawShape);l.append(input);host.append(l);});drawShape();}
+function shapeFields(){const type=$('#geo-shape').value,host=$('#geo-shape-params');host.replaceChildren();const defs=type==='circle'?[['r','Радиус',4]]:type==='square'?[['a','Сторона',5]]:type==='triangle'?[['a','Сторона a',5],['b','Сторона b',6],['c','Сторона c',7]]:type==='trapezoid'?[['a','Основание a',8],['b','Основание b',4],['h','Высота',3]]:type==='regular'?[['n','Количество сторон',6],['a','Сторона',3]]:[['a','Ширина / сторона',6],['b','Высота',4]];defs.forEach(([id,label,val])=>{const l=document.createElement('label');l.className='geo-param';l.textContent=label;const input=document.createElement('input');input.type='number';input.id='geo-'+id;input.min=id==='n'?3:.1;input.max=id==='n'?20:id==='angle'?179:100;input.step=id==='n'?1:.1;input.value=val;input.addEventListener('input',drawShape);l.append(input);host.append(l);});drawShape();}
 function gv(id,def){const n=$('#geo-'+id);return n?Number(n.value):def;}
 function drawShape(){geoDrawing.replaceChildren();const type=$('#geo-shape').value,m=$('#geo-metrics');m.replaceChildren();$('#geo-stage-title').textContent='Построение: '+$('#geo-shape').selectedOptions[0].text;let pts=[],area=0,per=0,extra='';
  const poly=(p)=>{svgEl('polygon',{points:p.map(q=>q.join(',')).join(' '),fill:'#ff8a28','fill-opacity':.18,stroke:'#ff8a28','stroke-width':3,'stroke-linejoin':'round'});p.forEach((q,i)=>geoText(q[0],q[1]-10,String.fromCharCode(65+i)));};
- if(type==='circle'){const r=Math.max(.1,gv('r',4)),rr=r*22;svgEl('circle',{cx:320,cy:220,r:rr,fill:'#ff8a28','fill-opacity':.16,stroke:'#ff8a28','stroke-width':3});svgEl('line',{x1:320,y1:220,x2:320+rr,y2:220,stroke:'#ff8a28','stroke-width':2});geoText(320+rr/2,208,'r');area=Math.PI*r*r;per=2*Math.PI*r;}
- else if(type==='triangle'){const a=gv('a',5),b=gv('b',6),c=gv('c',7);if(a+b<=c||a+c<=b||b+c<=a){m.append(metric('Ошибка','Такие стороны не образуют треугольник'));return;}const x=(b*b+c*c-a*a)/(2*c),y=Math.sqrt(Math.max(0,b*b-x*x)),k=34;pts=[[320-x*k/2,220+y*k/2],[320+(c-x)*k/2,220+y*k/2],[320-x*k/2,220-y*k/2]];poly(pts);const s=(a+b+c)/2;area=Math.sqrt(s*(s-a)*(s-b)*(s-c));per=a+b+c;extra='Формула Герона';}
- else if(type==='trapezoid'){const a=gv('a',8),b=gv('b',4),h=gv('h',3),k=27,x=320;pts=[[x-a*k/2,220+h*k/2],[x+a*k/2,220+h*k/2],[x+b*k/2,220-h*k/2],[x-b*k/2,220-h*k/2]];poly(pts);area=(a+b)*h/2;per=a+b+2*Math.hypot((a-b)/2,h);}
- else if(type==='regular'){const n=Math.round(gv('n',6)),a=gv('a',3),R=a/(2*Math.sin(Math.PI/n)),k=Math.min(34,150/R);pts=Array.from({length:n},(_,i)=>[320+R*k*Math.cos(2*Math.PI*i/n-Math.PI/2),220+R*k*Math.sin(2*Math.PI*i/n-Math.PI/2)]);poly(pts);area=n*a*a/(4*Math.tan(Math.PI/n));per=n*a;}
- else {const a=gv('a',6),b=type==='square'?a:gv('b',4),k=30,skew=type==='parallelogram'?Math.min(70,b*k*.35):0;pts=[[320-a*k/2+skew,220+b*k/2],[320+a*k/2+skew,220+b*k/2],[320+a*k/2-skew,220-b*k/2],[320-a*k/2-skew,220-b*k/2]];poly(pts);area=a*b;per=2*(a+b);}
+ if(type==='circle'){const rawR=gv('r',4);if(!(rawR>0)){m.append(metric('Ошибка','Радиус должен быть положительным'));return;}const r=rawR,rr=r*22;svgEl('circle',{cx:320,cy:220,r:rr,fill:'#ff8a28','fill-opacity':.16,stroke:'#ff8a28','stroke-width':3});svgEl('line',{x1:320,y1:220,x2:320+rr,y2:220,stroke:'#ff8a28','stroke-width':2});geoText(320+rr/2,208,'r');area=Math.PI*r*r;per=2*Math.PI*r;}
+ else if(type==='triangle'){const a=gv('a',5),b=gv('b',6),c=gv('c',7);if(!(a>0&&b>0&&c>0)){m.append(metric('Ошибка','Стороны должны быть положительными'));return;}if(a+b<=c||a+c<=b||b+c<=a){m.append(metric('Ошибка','Такие стороны не образуют треугольник'));return;}const x=(b*b+c*c-a*a)/(2*c),y=Math.sqrt(Math.max(0,b*b-x*x)),k=34;pts=[[320-x*k/2,220+y*k/2],[320+(c-x)*k/2,220+y*k/2],[320-x*k/2,220-y*k/2]];poly(pts);const s=(a+b+c)/2;area=Math.sqrt(s*(s-a)*(s-b)*(s-c));per=a+b+c;extra='Формула Герона';}
+ else if(type==='trapezoid'){const a=gv('a',8),b=gv('b',4),h=gv('h',3),k=27,x=320;if(!(a>0&&b>0&&h>0)){m.append(metric('Ошибка','Все размеры должны быть положительными'));return;}pts=[[x-a*k/2,220+h*k/2],[x+a*k/2,220+h*k/2],[x+b*k/2,220-h*k/2],[x-b*k/2,220-h*k/2]];poly(pts);area=(a+b)*h/2;per=a+b+2*Math.hypot((a-b)/2,h);extra='Равнобедренная трапеция (боковые стороны равны)';}
+ else if(type==='parallelogram'){const a=gv('a',6),b=gv('b',5),angle=gv('angle',60);if(!(a>0&&b>0&&angle>0&&angle<180)){m.append(metric('Ошибка','Стороны должны быть положительными, угол — от 0° до 180°'));return;}const rad=angle*Math.PI/180,height=b*Math.sin(rad),shift=b*Math.cos(rad),k=30,x=320,y=220;pts=[[x-a*k/2-shift*k/2,y+height*k/2],[x+a*k/2-shift*k/2,y+height*k/2],[x+a*k/2+shift*k/2,y-height*k/2],[x-a*k/2+shift*k/2,y-height*k/2]];poly(pts);area=a*height;per=2*(a+b);extra=`Высота h = b·sin(${angle}°)`;}
+ else if(type==='regular'){const rawN=gv('n',6),a=gv('a',3);if(!Number.isInteger(rawN)||rawN<3||rawN>20||!(a>0)){m.append(metric('Ошибка','Число сторон должно быть целым от 3 до 20, сторона — положительной'));return;}const n=rawN,R=a/(2*Math.sin(Math.PI/n)),k=Math.min(34,150/R);pts=Array.from({length:n},(_,i)=>[320+R*k*Math.cos(2*Math.PI*i/n-Math.PI/2),220+R*k*Math.sin(2*Math.PI*i/n-Math.PI/2)]);poly(pts);area=n*a*a/(4*Math.tan(Math.PI/n));per=n*a;}
+ else {const a=gv('a',6),b=type==='square'?a:gv('b',4),k=30;if(!(a>0&&b>0)){m.append(metric('Ошибка','Все размеры должны быть положительными'));return;}pts=[[320-a*k/2,220+b*k/2],[320+a*k/2,220+b*k/2],[320+a*k/2,220-b*k/2],[320-a*k/2,220-b*k/2]];poly(pts);area=a*b;per=2*(a+b);}
  m.append(metric('Площадь',area.toFixed(3)),metric('Периметр',per.toFixed(3)));if(extra)m.append(metric('Метод',extra));$('#geo-caption').textContent='Параметры можно менять — фигура и вычисления обновляются автоматически.';}
 function plotFunction(){geoDrawing.replaceChildren();const expr=$('#geo-function').value.trim(),xmin=Number($('#geo-xmin').value),xmax=Number($('#geo-xmax').value),scale=Number($('#geo-scale').value);if(!expr||!Number.isFinite(xmin)||!Number.isFinite(xmax)||xmax<=xmin){showToast('Проверьте функцию и диапазон x');return;}let d='',started=false;for(let i=0;i<=500;i++){const x=xmin+(xmax-xmin)*i/500;let y;try{y=calculate(expr.replace(/\bx\b/g,`(${x})`),{angleMode:state.angleMode});}catch{started=false;continue;}if(!Number.isFinite(y)||Math.abs(y)>1000){started=false;continue;}const px=320+(x-(xmin+xmax)/2)*scale,py=220-y*scale;if(py< -500||py>940){started=false;continue;}d+=(started?'L':'M')+px.toFixed(2)+' '+py.toFixed(2)+' ';started=true;}svgEl('path',{d,fill:'none',stroke:'#ff8a28','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'});$('#geo-stage-title').textContent='График y = '+expr;$('#geo-caption').textContent=`Диапазон x: [${xmin}; ${xmax}]. Масштаб можно менять ползунком.`;}
 function renderPoints(){geoDrawing.replaceChildren();geoState.points.forEach((p,i)=>{const x=320+p.x*32,y=220-p.y*32;svgEl('circle',{cx:x,cy:y,r:6,fill:'#ff8a28',stroke:'currentColor','stroke-width':1.5});geoText(x,y-12,`${p.name}(${p.x}; ${p.y})`);});const list=$('#geo-point-list');list.replaceChildren();geoState.points.forEach(p=>{const span=document.createElement('span');span.textContent=`${p.name}(${p.x}; ${p.y})`;list.append(span);});const dist=$('#geo-distance');dist.replaceChildren();if(geoState.points.length>=2){const [a,b]=geoState.points.slice(-2),v=Math.hypot(b.x-a.x,b.y-a.y);dist.append(metric('Расстояние между последними точками',v.toFixed(3)));}}
 $$('[data-geo-mode]').forEach(b=>b.addEventListener('click',()=>{geoState.mode=b.dataset.geoMode;$$('[data-geo-mode]').forEach(x=>x.classList.toggle('active',x===b));$$('[data-geo-panel]').forEach(p=>{p.hidden=p.dataset.geoPanel!==geoState.mode;p.classList.toggle('active',!p.hidden);});$('#geo-stage-title').textContent=geoState.mode==='shapes'?'Построение фигуры':geoState.mode==='functions'?'График функции':geoState.mode==='points'?'Координатная плоскость':'Решение геометрической задачи';if(geoState.mode==='shapes')drawShape();if(geoState.mode==='functions')plotFunction();if(geoState.mode==='points')renderPoints();if(geoState.mode==='solver')drawGrid();}));
 $('#geo-shape').addEventListener('change',shapeFields);$('#geo-plot').addEventListener('click',plotFunction);$('#geo-function').addEventListener('keydown',e=>{if(e.key==='Enter')plotFunction();});$('#geo-scale').addEventListener('input',plotFunction);$('#geo-xmin').addEventListener('change',plotFunction);$('#geo-xmax').addEventListener('change',plotFunction);
-$('#geo-add-point').addEventListener('click',()=>{geoState.points.push({x:Number($('#geo-point-x').value),y:Number($('#geo-point-y').value),name:String.fromCharCode(65+geoState.points.length%26)});renderPoints();});$('#geo-clear-points').addEventListener('click',()=>{geoState.points=[];renderPoints();});$('#geo-reset').addEventListener('click',()=>{geoState.points=[];if(geoState.mode==='shapes')shapeFields();else if(geoState.mode==='functions')plotFunction();else renderPoints();});
+$('#geo-add-point').addEventListener('click',()=>{const xText=$('#geo-point-x').value.trim(),yText=$('#geo-point-y').value.trim(),x=Number(xText),y=Number(yText);if(!xText||!yText||!Number.isFinite(x)||!Number.isFinite(y)){showToast('Введите конечные координаты X и Y');return;}if(Math.abs(x)>9||Math.abs(y)>6){showToast('Для отображения используйте X от −9 до 9 и Y от −6 до 6');return;}geoState.points.push({x,y,name:String.fromCharCode(65+geoState.points.length%26)});renderPoints();});$('#geo-clear-points').addEventListener('click',()=>{geoState.points=[];renderPoints();});$('#geo-reset').addEventListener('click',()=>{geoState.points=[];if(geoState.mode==='shapes')shapeFields();else if(geoState.mode==='functions')plotFunction();else renderPoints();});
 // Geometry word-problem solver: formula-first, with explicit domain checks.
 const geoProblemDefs={
  'right-triangle':{targets:{c:'Гипотенуза c',a:'Катет a',b:'Катет b',area:'Площадь',perimeter:'Периметр'},fields:{c:[['a','Катет a',3],['b','Катет b',5]],a:[['b','Катет b',4],['c','Гипотенуза c',5]],b:[['a','Катет a',3],['c','Гипотенуза c',5]],area:[['a','Катет a',3],['b','Катет b',5]],perimeter:[['a','Катет a',3],['b','Катет b',5]]}},
@@ -385,7 +421,7 @@ else if(type==='rhombus'){if(key==='area')set(d1*d2/2,'S=d₁d₂/2',`S=${d1}·$
 else if(type==='trapezoid'){if(key==='area')set((a+b)*h/2,'S=(a+b)h/2',`S=(${a}+${b})·${h}/2`,['Среднюю линию трапеции умножаем на высоту.']);else set(a+b+c+d,'P=a+b+c+d',`P=${a}+${b}+${c}+${d}`,['Периметр — сумма четырёх сторон.']);}
 else if(type==='regular-polygon'){if(!Number.isInteger(n)||n<3)return showToast('Число сторон должно быть целым и не меньше 3');if(key==='perimeter')set(n*a,'P=na',`P=${n}·${a}`,['Умножаем сторону на число сторон.']);else set(n*a*a/(4*Math.tan(Math.PI/n)),'S=na²/(4tg(π/n))',`S=${n}·${a}²/(4tg(π/${n}))`,['Используем формулу площади правильного n-угольника.']);}
 else if(type==='ellipse'){if(key==='area')set(Math.PI*a*b,'S=πab',`S=π·${a}·${b}`,['Площадь эллипса через полуоси.']);else set(Math.PI*(3*(a+b)-Math.sqrt((3*a+b)*(a+3*b))),'P≈π[3(a+b)−√((3a+b)(a+3b))]',`Подставляем a=${a}, b=${b}`,['Используем приближение Рамануджана для периметра эллипса.']);}
-else if(type==='sector'){if(angle>360)return showToast('Угол сектора не может быть больше 360°');if(key==='area')set(Math.PI*r*r*angle/360,'S=πr²·α/360°',`S=π·${r}²·${angle}/360`,['Доля площади круга пропорциональна центральному углу.']);else set(2*Math.PI*r*angle/360,'l=2πr·α/360°',`l=2π·${r}·${angle}/360`,['Доля длины окружности пропорциональна центральному углу.']);}
+else if(type==='sector'){if(angle<0||angle>360)return showToast('Угол сектора должен быть от 0° до 360°');if(key==='area')set(Math.PI*r*r*angle/360,'S=πr²·α/360°',`S=π·${r}²·${angle}/360`,['Доля площади круга пропорциональна центральному углу.']);else set(2*Math.PI*r*angle/360,'l=2πr·α/360°',`l=2π·${r}·${angle}/360`,['Доля длины окружности пропорциональна центральному углу.']);}
 else if(type==='cube'){if(key==='volume')set(a**3,'V=a³',`V=${a}³`,['Объём — произведение трёх рёбер.']);else if(key==='area')set(6*a*a,'S=6a²',`S=6·${a}²`,['Шесть одинаковых квадратных граней.']);else set(a*Math.sqrt(3),'d=a√3',`d=${a}√3`,['Пространственная диагональ куба.']);}
 else if(type==='cuboid'){if(key==='volume')set(a*b*c,'V=abc',`V=${a}·${b}·${c}`,['Перемножаем длину, ширину и высоту.']);else if(key==='area')set(2*(a*b+b*c+a*c),'S=2(ab+bc+ac)',`S=2(${a}·${b}+${b}·${c}+${a}·${c})`,['Суммируем площади трёх пар равных граней.']);else set(Math.hypot(a,b,c),'d=√(a²+b²+c²)',`d=√(${a}²+${b}²+${c}²)`,['Применяем пространственную теорему Пифагора.']);}
 else if(type==='cylinder'){if(key==='volume')set(Math.PI*r*r*h,'V=πr²h',`V=π·${r}²·${h}`,['Площадь основания умножаем на высоту.']);else if(key==='lateral')set(2*Math.PI*r*h,'Sбок=2πrh',`Sбок=2π·${r}·${h}`,['Длина окружности основания на высоту.']);else set(2*Math.PI*r*(r+h),'S=2πr(r+h)',`S=2π·${r}·(${r}+${h})`,['Складываем площади двух оснований и боковой поверхности.']);}
@@ -393,7 +429,7 @@ else if(type==='cone'){if(key==='volume')set(Math.PI*r*r*h/3,'V=πr²h/3',`V=π�
 else if(type==='sphere'){if(key==='volume')set(4*Math.PI*r**3/3,'V=4πr³/3',`V=4π·${r}³/3`,['Формула объёма шара.']);else set(4*Math.PI*r*r,'S=4πr²',`S=4π·${r}²`,['Площадь сферы.']);}
 else if(type==='prism'){if(key==='volume')set(base*h,'V=Sосн·h',`V=${base}·${h}`,['Объём прямой призмы равен площади основания, умноженной на высоту.']);else if(key==='lateral')set(perimeter*h,'Sбок=Pосн·h',`Sбок=${perimeter}·${h}`,['Для прямой призмы боковая поверхность равна периметру основания, умноженному на высоту.']);else set(2*base+perimeter*h,'Sполн=2Sосн+Pосн·h',`Sполн=2·${base}+${perimeter}·${h}`,['К боковой поверхности прибавляем площади двух оснований.']);}
 else if(type==='pyramid'){if(key==='volume')set(base*h/3,'V=Sосн·h/3',`V=${base}·${h}/3`,['Объём пирамиды — треть произведения площади основания на высоту.']);else if(key==='lateral')set(perimeter*l/2,'Sбок=Pосн·l/2',`Sбок=${perimeter}·${l}/2`,['Для правильной пирамиды боковая поверхность равна половине произведения периметра основания на апофему.']);else set(base+perimeter*l/2,'Sполн=Sосн+Pосн·l/2',`Sполн=${base}+${perimeter}·${l}/2`,['Складываем площадь основания и боковую поверхность правильной пирамиды.']);}
-if(!Number.isFinite(answer))return showToast('Не удалось получить корректный результат');const result=$('#geo-problem-result');result.replaceChildren();const heading=document.createElement('h3');heading.textContent='Решение';result.append(heading);steps.forEach((t,i)=>{const p=document.createElement('p');p.textContent=`${i+1}. ${t}`;result.append(p);});const fm=document.createElement('div');fm.className='geo-solution-formula';fm.textContent='Формула: '+formula;result.append(fm);const sub=document.createElement('p');sub.textContent='Подстановка: '+substitution;result.append(sub);const ans=document.createElement('strong');ans.className='geo-solution-answer';ans.textContent=`Ответ: ${f(answer)}${['volume'].includes(key)?' куб. ед.':key==='area'?' кв. ед.':' ед.'}`;result.append(ans);}
+if(!Number.isFinite(answer))return showToast('Не удалось получить корректный результат');const result=$('#geo-problem-result');result.replaceChildren();const heading=document.createElement('h3');heading.textContent='Решение';result.append(heading);steps.forEach((t,i)=>{const p=document.createElement('p');p.textContent=formatMathNotation(`${i+1}. ${t}`);result.append(p);});const fm=document.createElement('div');fm.className='geo-solution-formula';fm.textContent='Формула: '+formatMathNotation(formula);result.append(fm);const sub=document.createElement('p');sub.textContent='Подстановка: '+formatMathNotation(substitution);result.append(sub);const ans=document.createElement('strong');ans.className='geo-solution-answer';ans.textContent=`Ответ: ${f(answer)}${['volume'].includes(key)?' куб. ед.':key==='area'?' кв. ед.':' ед.'}`;result.append(ans);}
 $('#geo-problem-shape').addEventListener('change',geoProblemFields);$('#geo-problem-find').addEventListener('change',renderGeoProblemInputs);$('#geo-problem-solve').addEventListener('click',solveGeoProblem);geoProblemFields();
 
 drawGrid();shapeFields();
@@ -419,5 +455,5 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 renderHistory();
 try { calculateCurrent(); } catch {}
 const initialView=location.hash.replace('#','');
-if(['equations','systems','reference','geometry','settings'].includes(initialView))setView(initialView);
+if(['equations','systems','calculus','reference','geometry','settings'].includes(initialView))setView(initialView);
 renderSettings();

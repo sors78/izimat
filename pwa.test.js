@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+const root = dirname(fileURLToPath(import.meta.url));
+const read = name => readFileSync(resolve(root, name), 'utf8');
+
+test('PWA manifest is valid JSON and references existing app icons', () => {
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  assert.equal(manifest.name, 'izimat — математика 7–11');
+  assert.equal(manifest.start_url, './');
+  assert.equal(manifest.scope, './');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.orientation, 'any');
+  assert.ok(manifest.icons.length >= 3);
+  for (const icon of manifest.icons) assert.ok(existsSync(resolve(root, icon.src.replace(/^\.\//, ''))), `${icon.src} exists`);
+});
+
+test('service worker caches all runtime modules and has a versioned cache key', () => {
+  const sw = read('service-worker.js');
+  for (const file of ['./index.html','./styles.css','./app.js','./math-engine.js','./geometry-engine.js','./manifest.webmanifest']) assert.ok(sw.includes(`'${file}'`), `cached ${file}`);
+  assert.match(sw, /izimat-shell-v2\.0\.0/);
+});
+
+test('navigation tabs map to existing views, including calculus and geometry', () => {
+  const html = read('index.html');
+  const app = read('app.js');
+  const tabs = [...html.matchAll(/data-view="([a-z-]+)"/g)].map(m => m[1]);
+  const views = [...html.matchAll(/id="view-([a-z-]+)"/g)].map(m => m[1]);
+  assert.deepEqual([...tabs].sort(), [...views].sort());
+  assert.ok(tabs.includes('calculus'));
+  assert.ok(tabs.includes('geometry'));
+  assert.match(app, /'calculus'/);
+});
+
+test('calculus example buttons set their stated integration limits', () => {
+  const html = read('index.html');
+  const x2 = html.match(/data-integral-example="x\^2"[^>]*>/)?.[0] ?? '';
+  const sin = html.match(/data-integral-example="sin\(x\)"[^>]*>/)?.[0] ?? '';
+  assert.match(x2, /data-integral-from="0"/);
+  assert.match(x2, /data-integral-to="3"/);
+  assert.match(sin, /data-integral-from="0"/);
+  assert.match(sin, /data-integral-to="3\.141592653589793"/);
+  assert.match(read('app.js'), /button\.dataset\.integralFrom/);
+  assert.match(read('app.js'), /button\.dataset\.integralTo/);
+});
+
+test('version metadata is consistent at 2.0.0', () => {
+  const pkg = JSON.parse(read('package.json'));
+  const html = read('index.html');
+  assert.equal(pkg.version, '2.0.0');
+  assert.match(html, /IZIMAT\s*<b>v2\.0\.0<\/b>/);
+  assert.match(html, /ВЕРСИЯ 2\.0\.0/);
+});
+
+test('mobile and tablet responsive breakpoints exist', () => {
+  const css = read('styles.css');
+  assert.match(css, /@media\s*\(max-width:\s*650px\)/);
+  assert.match(css, /@media\s*\(max-width:\s*850px\)/);
+  assert.match(css, /@media\s*\(min-width:\s*651px\)/);
+});

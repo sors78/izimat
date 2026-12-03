@@ -15,7 +15,7 @@ function tokenize(source) {
     .replace(/π/g, 'pi')
     .replace(/([a-zA-Z0-9.)]+)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/g, (_,a,b) => a + '^(' + [...b].map(c=>c==='⁻'?'-':'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join('') + ')')
     
-    .replace(/log([₀₁₂₃₄₅₆₇₈₉]+)/g, (_,b) => 'log' + [...b].map(c=>'₀₁₂₃₄₅₆₇₈₉'.indexOf(c)).join(''))
+    .replace(/log([₀₁₂₃₄₅₆₇₈₉]+)/gi, (_,b) => 'log_' + [...b].map(c=>'₀₁₂₃₄₅₆₇₈₉'.indexOf(c)).join(''))
     .replace(/([₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹]+)√\(([^()]*)\)/g, (_,d,x) => 'root(' + x + ';' + [...d].map(c=>'₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)%10).join('') + ')')
     .replace(/√\(([^()]*)\)/g, 'sqrt($1)')
     .replace(/√\s*((?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?)/gi, 'sqrt($1)')
@@ -177,8 +177,7 @@ export function evaluateAst(node, vars = {}, options = {}) {
       case 'round': assertArgs(n,a,1,2); return a.length === 1 ? Math.round(a[0]) : Number(a[0].toFixed(Math.max(0, Math.min(12, Math.trunc(a[1])))));
       case 'min': if (!a.length) throw new Error('Укажите хотя бы одно число'); return Math.min(...a);
       case 'max': if (!a.length) throw new Error('Укажите хотя бы одно число'); return Math.max(...a);
-      case 'gcd': assertArgs(n,a,2); return gcd(a[0],a[1]);
-      case 'lcm': assertArgs(n,a,2); return a[0] === 0 || a[1] === 0 ? 0 : Math.abs(a[0] * a[1]) / gcd(a[0],a[1]);
+      case 'gcd': case 'lcm': assertArgs(n,a,2); if(!a.every(Number.isSafeInteger))throw new Error('Функция '+n+' принимает только безопасные целые числа'); return n==='gcd'?gcd(a[0],a[1]):(a[0]===0||a[1]===0?0:Math.abs(a[0]*a[1])/gcd(a[0],a[1]));
       case 'sign': assertArgs(n,a,1); return Math.sign(a[0]);
       case 'percent': assertArgs(n,a,1); return a[0] / 100;
       default: throw new Error(`Функция ${n} пока не поддерживается`);
@@ -193,6 +192,7 @@ function logValue(value, base) {
   return safeNumber(Math.log(value) / Math.log(base));
 }
 function rootValue(value, degree) {
+  if (!Number.isFinite(degree) || !Number.isInteger(degree)) throw new Error('Степень корня должна быть конечным целым числом');
   if (degree === 0) throw new Error('Степень корня не может быть равна нулю');
   if (value < 0 && Number.isInteger(degree) && Math.abs(degree % 2) === 1) return -((-value) ** (1 / degree));
   if (value < 0) throw new Error('Корень чётной степени из отрицательного числа не является действительным');
@@ -452,16 +452,104 @@ function formatPolynomial(p) {
 }
 
 // Calculus helpers. Derivatives are symbolic ASTs; definite integrals use adaptive Simpson quadrature.
-export function differentiate(source, variable='x') {
+export function differentiate(source, variable, options) {
+  variable=variable||'x'; options=options||{};
   const ast=typeof source==='string'?parseExpression(source):source;
+  const angleScale=options.angleMode==='deg'?Math.PI/180:1;
+  const num=value=>({type:'number',value});
+  const call=(name,args)=>({type:'call',name,args});
+  const bin=(op,left,right)=>({type:'binary',op,left,right});
+  const mul=(a,b)=>bin('*',a,b), div=(a,b)=>bin('/',a,b), add=(a,b)=>bin('+',a,b), sub=(a,b)=>bin('-',a,b);
+  const scale=(node,value)=>value===1?node:mul(num(value),node);
   const d=n=>{
-    if(n.type==='number')return {type:'number',value:0};
-    if(n.type==='variable')return {type:'number',value:n.name===variable?1:0};
+    if(n.type==='number')return num(0);
+    if(n.type==='variable')return num(n.name===variable?1:0);
     if(n.type==='unary')return {type:'unary',op:n.op,value:d(n.value)};
-    if(n.type==='binary'){const u=n.left,v=n.right,du=d(u),dv=d(v),bin=(op,left,right)=>({type:'binary',op,left,right}),mul=(x,y)=>bin('*',x,y),add=(x,y)=>bin('+',x,y),sub=(x,y)=>bin('-',x,y),num=x=>({type:'number',value:x});switch(n.op){case'+':return add(du,dv);case'-':return sub(du,dv);case'*':return add(mul(du,v),mul(u,dv));case'/':return bin('/',sub(mul(du,v),mul(u,dv)),bin('^',v,num(2)));case'^':{if(v.type==='number')return mul(mul(v,bin('^',u,num(v.value-1))),du);if(u.type==='number')return mul(mul(n, {type:'number',value:Math.log(u.value)}),dv);return mul(n,add(mul(dv,{type:'call',name:'ln',args:[u]}),bin('/',mul(v,du),u)));}}}
-    if(n.type==='call'){const u=n.args[0],du=d(u),call=(name,args)=>({type:'call',name,args}),mul=(a,b)=>({type:'binary',op:'*',left:a,right:b}),div=(a,b)=>({type:'binary',op:'/',left:a,right:b}),neg=a=>({type:'unary',op:'-',value:a}),one={type:'number',value:1};switch(n.name){case'sin':return mul(call('cos',[u]),du);case'cos':return mul(neg(call('sin',[u])),du);case'tan':return div(du,{type:'binary',op:'^',left:call('cos',[u]),right:{type:'number',value:2}});case'ln':return div(du,u);case'lg':case'log':case'log10':return div(du,mul(u,{type:'number',value:Math.LN10}));case'exp':return mul(n,du);case'sqrt':return div(du,mul({type:'number',value:2},n));}}
+    if(n.type==='binary'){
+      const u=n.left,v=n.right,du=d(u),dv=d(v);
+      switch(n.op){
+        case '+':return add(du,dv);
+        case '-':return sub(du,dv);
+        case '*':return add(mul(du,v),mul(u,dv));
+        case '/':return div(sub(mul(du,v),mul(u,dv)),bin('^',v,num(2)));
+        case '^':
+          if(v.type==='number')return mul(mul(v,bin('^',u,num(v.value-1))),du);
+          if(u.type==='number')return mul(mul(n,num(Math.log(u.value))),dv);
+          return mul(n,add(mul(dv,call('ln',[u])),div(mul(v,du),u)));
+      }
+    }
+    if(n.type==='call'){
+      const u=n.args[0],du=d(u),negative=node=>({type:'unary',op:'-',value:node});
+      if(/^log_\d+$/.test(n.name)){const base=Number(n.name.slice(4));return div(du,mul(u,num(Math.log(base))));}
+      switch(n.name){
+        case 'sin':return scale(mul(call('cos',[u]),du),angleScale);
+        case 'cos':return scale(mul(negative(call('sin',[u])),du),angleScale);
+        case 'tan':return scale(div(du,bin('^',call('cos',[u]),num(2))),angleScale);
+        case 'cot':return scale(div(negative(du),bin('^',call('sin',[u]),num(2))),angleScale);
+        case 'asin':case 'arcsin':return scale(div(du,call('sqrt',[sub(num(1),bin('^',u,num(2)))])),1/angleScale);
+        case 'acos':case 'arccos':return scale(negative(div(du,call('sqrt',[sub(num(1),bin('^',u,num(2)))]))),1/angleScale);
+        case 'atan':case 'arctan':return scale(div(du,add(num(1),bin('^',u,num(2)))),1/angleScale);
+        case 'ln':return div(du,u);
+        case 'lg':case 'log10':return div(du,mul(u,num(Math.LN10)));
+        case 'log2':return div(du,mul(u,num(Math.LN2)));
+        case 'log':case 'logbase':
+          if(n.args.length===1)return div(du,mul(u,num(Math.LN10)));
+          if(n.args.length!==2)throw Error('Для производной логарифма укажите аргумент и основание');
+          {const base=n.args[1],db=d(base),lnBase=call('ln',[base]),lnArg=call('ln',[u]);return div(sub(mul(div(du,u),lnBase),mul(lnArg,div(db,base))),bin('^',lnBase,num(2)));}
+        case 'exp':return mul(n,du);
+        case 'sqrt':return div(du,mul(num(2),n));
+        case 'cbrt':return div(du,mul(num(3),bin('^',n,num(2))));
+        case 'root':
+          if(n.args.length!==2||n.args[1].type!=='number')throw Error('Производная корня поддерживает постоянную степень корня');
+          {const degree=n.args[1].value;if(degree===0)throw Error('Степень корня не может быть равна нулю');return div(du,mul(num(degree),bin('^',call('root',[u,num(degree)]),num(degree-1))));}
+        case 'sinh':return mul(call('cosh',[u]),du);
+        case 'cosh':return mul(call('sinh',[u]),du);
+        case 'tanh':return div(du,bin('^',call('cosh',[u]),num(2)));
+      }
+    }
     throw Error('Символьная производная этой конструкции пока не поддерживается');
-  };return d(ast);
+  };
+  return d(ast);
 }
-export function evaluateDerivative(source,x,options={}){return evaluateAst(differentiate(source),{x},options);}
-export function integrateDefinite(source,a,b,{tolerance=1e-9,maxDepth=20,angleMode='rad'}={}){if(!Number.isFinite(a)||!Number.isFinite(b))throw Error('Пределы интегрирования должны быть конечными');if(a===b)return 0;const sign=a<=b?1:-1;if(a>b)[a,b]=[b,a];const f=x=>evaluateAst(parseExpression(source),{x},{angleMode});const sim=(l,r,fl,fm,fr)=>(r-l)*(fl+4*fm+fr)/6;const recurse=(l,r,fl,fm,fr,whole,eps,depth)=>{const m=(l+r)/2,lm=(l+m)/2,rm=(m+r)/2,flm=f(lm),frm=f(rm),left=sim(l,m,fl,flm,fm),right=sim(m,r,fm,frm,fr),delta=left+right-whole;if(depth<=0||Math.abs(delta)<=15*eps)return left+right+delta/15;return recurse(l,m,fl,flm,fm,left,eps/2,depth-1)+recurse(m,r,fm,frm,fr,right,eps/2,depth-1);};const fa=f(a),fb=f(b),m=(a+b)/2,fm=f(m);return sign*recurse(a,b,fa,fm,fb,sim(a,b,fa,fm,fb),tolerance,maxDepth);}
+export function evaluateDerivative(source,x,options){options=options||{};return evaluateAst(differentiate(source,'x',options),{x},options);}
+export function stringifyAst(node){
+  if(node.type==='number')return formatNumber(node.value,12);
+  if(node.type==='variable')return node.name;
+  if(node.type==='unary')return '('+node.op+stringifyAst(node.value)+')';
+  if(node.type==='binary')return '('+stringifyAst(node.left)+node.op+stringifyAst(node.right)+')';
+  if(node.type==='call'){if(node.name==='factorial')return stringifyAst(node.args[0])+'!';return node.name+'('+node.args.map(stringifyAst).join(';')+')';}
+  throw Error('Неизвестный узел математического выражения');
+}
+export function integrateDefinite(source,a,b,options){
+  options=options||{};const tolerance=options.tolerance===undefined?1e-9:options.tolerance,maxDepth=options.maxDepth===undefined?20:options.maxDepth,angleMode=options.angleMode||'rad';
+  if(!Number.isFinite(a)||!Number.isFinite(b))throw Error('Пределы интегрирования должны быть конечными');
+  if(!Number.isFinite(tolerance)||tolerance<=0)throw Error('Точность интегрирования должна быть положительным конечным числом');
+  if(!Number.isInteger(maxDepth)||maxDepth<1||maxDepth>30)throw Error('Глубина интегрирования должна быть целым числом от 1 до 30');
+  if(a===b)return 0;
+  const sign=a<=b?1:-1;if(a>b)[a,b]=[b,a];
+  const ast=parseExpression(source);
+  const f=x=>{const value=evaluateAst(ast,{x},{angleMode});if(!Number.isFinite(value))throw Error('Подынтегральная функция не определена на отрезке интегрирования');return value;};
+  const sim=(l,r,fl,fm,fr)=>(r-l)*(fl+4*fm+fr)/6;
+  const recurse=(l,r,fl,fm,fr,whole,eps,depth)=>{
+    const m=(l+r)/2,lm=(l+m)/2,rm=(m+r)/2,flm=f(lm),frm=f(rm),left=sim(l,m,fl,flm,fm),right=sim(m,r,fm,frm,fr),delta=left+right-whole;
+    if(depth<=0||Math.abs(delta)<=15*eps)return left+right+delta/15;
+    return recurse(l,m,fl,flm,fm,left,eps/2,depth-1)+recurse(m,r,fm,frm,fr,right,eps/2,depth-1);
+  };
+  const fa=f(a),fb=f(b),m=(a+b)/2,fm=f(m);
+  return sign*recurse(a,b,fa,fm,fb,sim(a,b,fa,fm,fb),tolerance,maxDepth);
+}
+const SUPERSCRIPT_DIGITS={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻','+':'⁺'};
+const SUBSCRIPT_DIGITS={'0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉'};
+export function formatMathNotation(source){
+  let text=String(source);
+  text=text.replace(/\blogbase\(([^();]+);\s*(\d+)\)/gi,(_,arg,base)=>'log'+[...base].map(c=>SUBSCRIPT_DIGITS[c]).join('')+'('+arg+')');
+  text=text.replace(/\blog\(([^();]+);\s*(\d+)\)/gi,(_,arg,base)=>'log'+[...base].map(c=>SUBSCRIPT_DIGITS[c]).join('')+'('+arg+')');
+  text=text.replace(/\blog_(\d+)\s*\(/gi,(_,base)=>'log'+[...base].map(c=>SUBSCRIPT_DIGITS[c]).join('')+'(');
+  text=text.replace(/\blog(\d+)\s*\(/gi,(_,base)=>'log'+[...base].map(c=>SUBSCRIPT_DIGITS[c]).join('')+'(');
+  text=text.replace(/\broot\(([^();]+);\s*(\d+)\)/gi,(_,radicand,degree)=>[...degree].map(c=>SUPERSCRIPT_DIGITS[c]).join('')+'√('+radicand+')');
+  text=text.replace(/\bsqrt\(([^()]*)\)/gi,'√($1)');
+  text=text.replace(/\^\((-?\d+)\)/g,(_,power)=>[...power].map(c=>SUPERSCRIPT_DIGITS[c]).join(''));
+  text=text.replace(/\^(-?\d+)(?![\w.])/g,(_,power)=>[...power].map(c=>SUPERSCRIPT_DIGITS[c]).join(''));
+  text=text.replace(/\bpi\b/gi,'π');
+  return text.replace(/\s*\*\s*/g,' · ');
+}
