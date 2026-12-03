@@ -69,7 +69,7 @@ export class Geometry3DRenderer {
     }else if(points.length>=2){
       const vectors=points.map(p=>new THREE.Vector3(p.x,p.y,p.z));
       if(points.length>=3&&section.kind!=='partial'){
-        const pos=[];for(let i=1;i<points.length-1;i++)for(const p of [points[0],points[i],points[i+1]])pos.push(p.x,p.y,p.z);
+        const pos=[],triangles=section.triangles?.length?section.triangles:Array.from({length:points.length-2},(_,i)=>[0,i+1,i+2]);for(const tri of triangles)for(const id of tri){const p=points[id];pos.push(p.x,p.y,p.z);}
         const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();
         const face=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x24b58a,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));
         const line=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(vectors),new THREE.LineBasicMaterial({color:0x159d78,linewidth:3}));
