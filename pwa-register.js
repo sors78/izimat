@@ -28,7 +28,7 @@ const createUpdateNotice=()=>{
   return notice;
 };
 
-if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) {
+if('serviceWorker' in navigator && (location.protocol==='https:' || (location.hostname==='localhost' || location.hostname==='127.0.0.1' || location.hostname==='[::1]'))) {
   let updateSW;
   updateSW=registerSW({
     immediate:true,
