@@ -1,7 +1,11 @@
 {
   "name": "izimat-pwa",
-  "version": "2.0.0-rc1",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test *.test.js" }
+  "scripts": {
+    "check": "node --check app.js && node --check math-engine.js && node --check geometry-engine.js && node --check service-worker.js",
+    "test": "node --test *.test.js",
+    "verify": "npm run check && npm test"
+  }
 }
