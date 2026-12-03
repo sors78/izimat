@@ -2,7 +2,7 @@ import { calculate, solveEquation, solveLinearSystem, formatNumber } from './mat
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const state = { angleMode: 'rad', result: null, history: loadHistory() };
+const state = { angleMode: 'rad', result: null, history: loadHistory(), template: null, activeSlot: null };
 const HISTORY_KEY = 'orange-math-history-v1';
 let toastTimer;
 
@@ -33,6 +33,81 @@ function insertAtCursor(text) {
   const start = input.selectionStart ?? input.value.length;
   const end = input.selectionEnd ?? input.value.length;
   input.setRangeText(text, start, end, 'end'); input.focus();
+}
+
+const TEMPLATE_DEFS = {
+  square: { title: 'Квадрат числа', fields: [{ key: 'base', label: 'Основание' }], build: v => `(${v.base})^2` },
+  power: { title: 'Степень', fields: [{ key: 'base', label: 'Основание' }, { key: 'power', label: 'Показатель' }], build: v => `(${v.base})^(${v.power})` },
+  exponent: { title: 'Показатель степени', fields: [{ key: 'power', label: 'Показатель' }], build: v => `^(${v.power})` },
+  sqrt: { title: 'Квадратный корень', fields: [{ key: 'radicand', label: 'Подкоренное число' }], build: v => `sqrt(${v.radicand})` },
+  root: { title: 'Корень n-й степени', fields: [{ key: 'degree', label: 'Степень корня' }, { key: 'radicand', label: 'Подкоренное число' }], build: v => `root(${v.radicand};${v.degree})` },
+  lg: { title: 'Десятичный логарифм', fields: [{ key: 'argument', label: 'Аргумент' }], build: v => `log(${v.argument})` },
+  ln: { title: 'Натуральный логарифм', fields: [{ key: 'argument', label: 'Аргумент' }], build: v => `ln(${v.argument})` },
+  log2: { title: 'Логарифм по основанию 2', fields: [{ key: 'argument', label: 'Аргумент' }], build: v => `log2(${v.argument})` },
+  log: { title: 'Логарифм по произвольному основанию', fields: [{ key: 'base', label: 'Основание' }, { key: 'argument', label: 'Аргумент' }], build: v => `logbase(${v.argument};${v.base})` }
+};
+
+function renderTemplateBuilder() {
+  const host = $('#template-builder');
+  host.replaceChildren();
+  if (!state.template) { host.hidden = true; return; }
+  host.hidden = false;
+  const def = TEMPLATE_DEFS[state.template.type];
+  const title = document.createElement('p'); title.className = 'template-title'; title.textContent = def.title;
+  const slots = document.createElement('div'); slots.className = 'template-slots';
+  def.fields.forEach(field => {
+    const wrapper = document.createElement('label'); wrapper.className = 'template-field';
+    const caption = document.createElement('span'); caption.textContent = field.label;
+    const slot = document.createElement('button'); slot.type = 'button'; slot.className = 'template-slot';
+    const value = state.template.values[field.key];
+    slot.textContent = value || '□';
+    slot.classList.toggle('active', state.activeSlot === field.key);
+    slot.classList.toggle('filled', Boolean(value));
+    slot.setAttribute('aria-label', `${field.label}: ${value || 'пусто'}. Нажмите для ввода`);
+    slot.addEventListener('click', () => { state.activeSlot = field.key; renderTemplateBuilder(); });
+    wrapper.append(caption, slot); slots.append(wrapper);
+  });
+  const help = document.createElement('p'); help.className = 'template-help';
+  help.textContent = state.activeSlot ? 'Выбрано поле. Вводите число или выражение цифровой клавиатурой.' : 'Нажмите на квадрат, чтобы выбрать поле для ввода.';
+  const actions = document.createElement('div'); actions.className = 'template-actions';
+  const insert = document.createElement('button'); insert.type = 'button'; insert.className = 'template-insert'; insert.textContent = 'Вставить в выражение';
+  const complete = def.fields.every(field => String(state.template.values[field.key] || '').trim().length > 0);
+  insert.disabled = !complete;
+  insert.addEventListener('click', () => {
+    if (!def.fields.every(field => String(state.template.values[field.key] || '').trim())) return;
+    insertAtCursor(def.build(state.template.values));
+    state.template = null; state.activeSlot = null; renderTemplateBuilder();
+    $('#calc-error').textContent = ''; $('#calc-result').textContent = '—'; state.result = null;
+    showToast('Функция добавлена в выражение');
+  });
+  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'template-cancel'; cancel.textContent = 'Отмена';
+  cancel.addEventListener('click', () => { state.template = null; state.activeSlot = null; renderTemplateBuilder(); });
+  actions.append(insert, cancel); host.append(title, slots, help, actions);
+}
+function startTemplate(type) {
+  const def = TEMPLATE_DEFS[type];
+  if (!def) return;
+  state.template = { type, values: Object.fromEntries(def.fields.map(field => [field.key, ''])) };
+  state.activeSlot = def.fields[0].key;
+  renderTemplateBuilder();
+  if ($('#fn-panel').hidden) setFnPanel(true);
+}
+function typeIntoActiveSlot(key) {
+  if (!state.template || !state.activeSlot) return false;
+  const current = state.template.values[state.activeSlot] || '';
+  if (key === 'AC') state.template.values[state.activeSlot] = '';
+  else if (key === 'BACKSPACE') state.template.values[state.activeSlot] = current.slice(0, -1);
+  else if (/^[0-9.+*/^()%\-]$/.test(key)) state.template.values[state.activeSlot] = current + key;
+  else return false;
+  renderTemplateBuilder();
+  return true;
+}
+function setFnPanel(open) {
+  const panel = $('#fn-panel'); const button = $('#fn-toggle');
+  panel.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  button.classList.toggle('active', open);
+  $('#calc-control-stack').classList.toggle('fn-open', open);
 }
 function calculateCurrent() {
   const input = $('#expression');
@@ -144,21 +219,32 @@ $$('[data-angle]').forEach(button=>button.addEventListener('click',()=>{
   showToast(state.angleMode==='rad'?'Углы: радианы':'Углы: градусы');
   if($('#expression').value.trim()) calculateCurrent();
 }));
-// Function chips
-$$('[data-insert]').forEach(button=>button.addEventListener('click',()=>insertAtCursor(button.dataset.insert)));
+// Fn menu and math templates
+$('#fn-toggle').addEventListener('click', () => setFnPanel($('#fn-panel').hidden));
+$('#close-fn').addEventListener('click', () => setFnPanel(false));
+$$('[data-template]').forEach(button => button.addEventListener('click', () => startTemplate(button.dataset.template)));
+$$('[data-insert]').forEach(button => button.addEventListener('click', () => { insertAtCursor(button.dataset.insert); $('#calc-result').textContent = '—'; state.result = null; }));
 // Keypad
 $$('[data-key]').forEach(button=>button.addEventListener('click',()=>{
   const key=button.dataset.key;
-  if(key==='AC') { $('#expression').value=''; $('#calc-result').textContent='—'; $('#calc-error').textContent='';state.result=null;$('#expression').focus();return; }
-  if(key==='=') { calculateCurrent(); return; }
-  insertAtCursor(key);
+  if(key==='AC') {
+    if(state.template && state.activeSlot) { typeIntoActiveSlot('AC'); return; }
+    $('#expression').value=''; $('#calc-result').textContent='—'; $('#calc-error').textContent=''; state.result=null;
+    state.template=null; state.activeSlot=null; renderTemplateBuilder();
+    $('#expression').focus(); return;
+  }
+  if(key==='=') { if(state.template) { showToast('Сначала вставьте заполненную функцию'); return; } calculateCurrent(); return; }
+  if(typeIntoActiveSlot(key)) return;
+  if(key==='^') { startTemplate('exponent'); return; }
+  insertAtCursor(key); $('#calc-result').textContent='—'; state.result=null;
 }));
 $('#backspace').addEventListener('click',()=>{
+  if(typeIntoActiveSlot('BACKSPACE')) return;
   const input=$('#expression');const start=input.selectionStart??input.value.length;const end=input.selectionEnd??input.value.length;
   if(start!==end) input.setRangeText('',start,end,'end'); else if(start>0) input.setRangeText('',start-1,start,'end');
   input.focus();
 });
-$('#clear-expression').addEventListener('click',()=>{ $('#expression').value='';$('#calc-result').textContent='—';$('#calc-error').textContent='';state.result=null;$('#expression').focus(); });
+$('#clear-expression').addEventListener('click',()=>{ $('#expression').value='';$('#calc-result').textContent='—';$('#calc-error').textContent='';state.result=null;state.template=null;state.activeSlot=null;renderTemplateBuilder();$('#expression').focus(); });
 $('#expression').addEventListener('input',()=>{ state.result=null; $('#calc-result').textContent='—'; $('#calc-error').textContent=''; });
 $('#expression').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();calculateCurrent();}});
 $('#copy-result').addEventListener('click',async()=>{

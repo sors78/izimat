@@ -40,63 +40,52 @@
       </div>
     </header>
 
-    <nav class="main-nav" aria-label="Разделы приложения">
-      <button class="nav-tab active" data-view="calc"><span class="nav-icon">⌗</span>Калькулятор</button>
-      <button class="nav-tab" data-view="equations"><span class="nav-icon">x²</span>Уравнения</button>
-      <button class="nav-tab" data-view="systems"><span class="nav-icon">⎧</span>Системы</button>
-      <button class="nav-tab" data-view="reference"><span class="nav-icon">▤</span>Формулы</button>
-    </nav>
-
     <main>
       <section class="view active" id="view-calc" aria-labelledby="calc-title">
-        <div class="section-heading">
-          <div><p class="eyebrow">ВЫЧИСЛЕНИЯ</p><h1 id="calc-title">Калькулятор</h1></div>
-          <span class="live-pill"><i></i>Локально</span>
-        </div>
         <div class="calculator-layout">
           <div class="calc-workspace">
             <div class="display-card panel">
               <div class="display-topline"><span>ВЫРАЖЕНИЕ</span><button class="clear-link" id="clear-expression">Очистить</button></div>
               <label class="sr-only" for="expression">Математическое выражение</label>
-              <input id="expression" class="expression-input" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" value="2^3 + log(100)" placeholder="Например: 2^3 + log(100)">
+              <input id="expression" class="expression-input" type="text" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" value="" placeholder="Введите выражение">
+              <div id="template-builder" class="template-builder" hidden aria-live="polite"></div>
               <div class="display-divider"></div>
-              <div class="result-line"><span class="result-label">РЕЗУЛЬТАТ</span><output id="calc-result" aria-live="polite">10</output><button class="copy-btn" id="copy-result" aria-label="Скопировать результат" title="Скопировать"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button></div>
+              <div class="result-line"><span class="result-label">РЕЗУЛЬТАТ</span><output id="calc-result" aria-live="polite">—</output><button class="copy-btn" id="copy-result" aria-label="Скопировать результат" title="Скопировать"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button></div>
               <p id="calc-error" class="inline-error" role="status"></p>
-            </div>
-
-            <div class="quick-functions panel">
-              <div class="panel-heading"><div><span class="eyebrow">БЫСТРЫЙ ДОСТУП</span><h2>Функции</h2></div><span class="subtle">Нажмите, чтобы вставить</span></div>
-              <div class="function-groups">
-                <div class="function-group"><span class="group-name">Степени и корни</span><div class="function-chips">
-                  <button data-insert="^2" class="function-chip">x²</button><button data-insert="^3" class="function-chip">x³</button><button data-insert="^" class="function-chip">xⁿ</button><button data-insert="sqrt(" class="function-chip">√x</button><button data-insert="root(" class="function-chip">ⁿ√x</button><button data-insert="cbrt(" class="function-chip">∛x</button><button data-insert="abs(" class="function-chip">|x|</button>
-                </div></div>
-                <div class="function-group"><span class="group-name">Логарифмы</span><div class="function-chips">
-                  <button data-insert="log(" class="function-chip">lg</button><button data-insert="ln(" class="function-chip">ln</button><button data-insert="log2(" class="function-chip">log₂</button><button data-insert="log_3(" class="function-chip">log₃</button><button data-insert="logbase(" class="function-chip">logₐ</button>
-                </div></div>
-                <div class="function-group"><span class="group-name">Тригонометрия</span><div class="function-chips">
-                  <button data-insert="sin(" class="function-chip">sin</button><button data-insert="cos(" class="function-chip">cos</button><button data-insert="tan(" class="function-chip">tg</button><button data-insert="cot(" class="function-chip">ctg</button><button data-insert="asin(" class="function-chip">arcsin</button><button data-insert="acos(" class="function-chip">arccos</button><button data-insert="atan(" class="function-chip">arctg</button><button data-insert="sinh(" class="function-chip">sinh</button><button data-insert="cosh(" class="function-chip">cosh</button><button data-insert="tanh(" class="function-chip">tanh</button>
-                </div></div>
-                <div class="function-group"><span class="group-name">Числа и другое</span><div class="function-chips">
-                  <button data-insert="pi" class="function-chip">π</button><button data-insert="e" class="function-chip">e</button><button data-insert="phi" class="function-chip">φ</button><button data-insert="!" class="function-chip">n!</button><button data-insert="(" class="function-chip">( )</button><button data-insert=";" class="function-chip">;</button><button data-insert="percent(" class="function-chip">%</button><button data-insert="%" class="function-chip">mod</button>
-                </div></div>
-                <div class="function-group"><span class="group-name">Дополнительные функции</span><div class="function-chips">
-                  <button data-insert="exp(" class="function-chip">eˣ</button><button data-insert="floor(" class="function-chip">floor</button><button data-insert="ceil(" class="function-chip">ceil</button><button data-insert="round(" class="function-chip">round</button><button data-insert="min(" class="function-chip">min</button><button data-insert="max(" class="function-chip">max</button><button data-insert="gcd(" class="function-chip">НОД</button><button data-insert="lcm(" class="function-chip">НОК</button><button data-insert="sign(" class="function-chip">sign</button>
-                </div></div>
-              </div>
-              <p class="syntax-hint">Примеры: <code>2x</code> · <code>log(8; 2)</code> · <code>root(27; 3)</code> · <code>sin(30)</code></p>
             </div>
           </div>
 
-          <div class="keypad panel" aria-label="Клавиатура калькулятора">
-            <div class="keypad-top"><span class="eyebrow">КЛАВИАТУРА</span><button id="backspace" class="clear-link">⌫ Удалить</button></div>
-            <div class="key-grid">
-              <button class="key utility" data-key="AC">AC</button><button class="key utility" data-key="(">(</button><button class="key utility" data-key=")">)</button><button class="key operator" data-key="/">÷</button>
-              <button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button><button class="key operator" data-key="*">×</button>
-              <button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button><button class="key operator" data-key="-">−</button>
-              <button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button><button class="key operator" data-key="+">+</button>
-              <button class="key" data-key="0">0</button><button class="key" data-key=".">.</button><button class="key operator" data-key="^">xʸ</button><button class="key equals" data-key="=">=</button>
+          <div class="calc-control-stack" id="calc-control-stack">
+            <div class="quick-functions panel" id="fn-panel" hidden>
+              <div class="panel-heading"><div><span class="eyebrow">БЫСТРЫЙ ДОСТУП</span><h2>Функции</h2></div><button class="clear-link" id="close-fn" aria-label="Закрыть меню функций">Закрыть ×</button></div>
+              <div class="function-groups">
+                <div class="function-group"><span class="group-name">Степени и корни</span><div class="function-chips">
+                  <button data-template="square" class="function-chip">x²</button><button data-template="power" class="function-chip">xʸ</button><button data-template="sqrt" class="function-chip">√x</button><button data-template="root" class="function-chip">ⁿ√x</button><button data-insert="cbrt(" class="function-chip">∛x</button><button data-insert="abs(" class="function-chip">|x|</button>
+                </div></div>
+                <div class="function-group"><span class="group-name">Логарифмы</span><div class="function-chips">
+                  <button data-template="lg" class="function-chip">lg</button><button data-template="ln" class="function-chip">ln</button><button data-template="log2" class="function-chip">log₂</button><button data-template="log" class="function-chip">logₐ</button>
+                </div></div>
+                <div class="function-group"><span class="group-name">Тригонометрия</span><div class="function-chips">
+                  <button data-insert="sin(" class="function-chip">sin</button><button data-insert="cos(" class="function-chip">cos</button><button data-insert="tan(" class="function-chip">tg</button><button data-insert="cot(" class="function-chip">ctg</button><button data-insert="asin(" class="function-chip">arcsin</button><button data-insert="acos(" class="function-chip">arccos</button><button data-insert="atan(" class="function-chip">arctg</button>
+                </div></div>
+                <div class="function-group"><span class="group-name">Числа и другое</span><div class="function-chips">
+                  <button data-insert="pi" class="function-chip">π</button><button data-insert="e" class="function-chip">e</button><button data-insert="!" class="function-chip">n!</button><button data-insert="percent(" class="function-chip">%</button><button data-insert="exp(" class="function-chip">eˣ</button><button data-insert=";" class="function-chip">;</button>
+                </div></div>
+              </div>
+              <p class="syntax-hint">Выберите функцию, заполните поля-квадраты и нажмите «Вставить».</p>
             </div>
-            <div class="keypad-foot"><span>Поддержка клавиатуры</span><kbd>Enter</kbd><span>— вычислить</span></div>
+
+            <div class="keypad panel" aria-label="Клавиатура калькулятора">
+              <div class="keypad-top"><span class="eyebrow">КЛАВИАТУРА</span><div class="keypad-actions"><button id="backspace" class="clear-link" aria-label="Удалить последний символ">⌫</button><button id="fn-toggle" class="fn-toggle" aria-expanded="false" aria-controls="fn-panel">Fn</button></div></div>
+              <div class="key-grid">
+                <button class="key utility" data-key="AC">AC</button><button class="key utility" data-key="(">(</button><button class="key utility" data-key=")">)</button><button class="key operator" data-key="/">÷</button>
+                <button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button><button class="key operator" data-key="*">×</button>
+                <button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button><button class="key operator" data-key="-">−</button>
+                <button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button><button class="key operator" data-key="+">+</button>
+                <button class="key" data-key="0">0</button><button class="key" data-key=".">.</button><button class="key operator" data-key="^">xʸ</button><button class="key equals" data-key="=">=</button>
+              </div>
+              <div class="keypad-foot"><span>Нажмите Fn для функций</span></div>
+            </div>
           </div>
         </div>
         <section class="history-section">
@@ -159,7 +148,14 @@
       </section>
     </main>
 
-    <footer class="app-footer"><span>ORANGE MATH <b>v1.0.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
+    <nav class="main-nav" aria-label="Разделы приложения">
+      <button class="nav-tab active" data-view="calc"><span class="nav-icon">⌗</span><span>Калькулятор</span></button>
+      <button class="nav-tab" data-view="equations"><span class="nav-icon">x²</span><span>Уравнения</span></button>
+      <button class="nav-tab" data-view="systems"><span class="nav-icon">⎧</span><span>Системы</span></button>
+      <button class="nav-tab" data-view="reference"><span class="nav-icon">▤</span><span>Формулы</span></button>
+    </nav>
+
+    <footer class="app-footer"><span>ORANGE MATH <b>v1.1.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -167,7 +163,7 @@
     <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="about-title">
       <button id="close-about" class="modal-close" aria-label="Закрыть">×</button>
       <div class="brand-mark large"><span></span><span></span><span></span></div>
-      <p class="eyebrow">ВЕРСИЯ 1.0.0</p><h2 id="about-title">Orange Math</h2>
+      <p class="eyebrow">ВЕРСИЯ 1.1.0</p><h2 id="about-title">Orange Math</h2>
       <p>Школьный математический калькулятор для iPhone и iPad. Вычисления и решение задач выполняются прямо на устройстве. После первой загрузки приложение доступно офлайн.</p>
       <div class="about-list"><span>✓ Без регистрации</span><span>✓ Без внешних библиотек</span><span>✓ История хранится на устройстве</span><span>✓ Поддержка iOS и iPadOS</span></div>
       <p class="about-note">Это учебный инструмент. Численные корни нелинейных уравнений являются приближёнными и требуют проверки.</p>
