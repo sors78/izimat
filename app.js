@@ -323,8 +323,11 @@ function renderSolverKeypads(){
     const wrap=document.createElement('div');wrap.className='solver-keyboard';
     const head=document.createElement('div');head.className='solver-keypad-head';
     const caption=document.createElement('span');caption.textContent='КЛАВИАТУРА';
+    const actions=document.createElement('div');
+    const del=document.createElement('button');del.type='button';del.className='clear-link';del.textContent='⌫';del.setAttribute('aria-label','Удалить символ');
+    del.addEventListener('click',()=>editKeyboardTarget(getKeyboardTarget(host),'BACKSPACE'));
     const fn=document.createElement('button');fn.type='button';fn.className='solver-fn-toggle';fn.textContent='Fn';fn.setAttribute('aria-expanded','false');
-    head.append(caption,fn);
+    actions.append(del,fn);head.append(caption,actions);
     const grid=document.createElement('div');grid.className='solver-key-grid';
     solverKeys.forEach(([label,value,kind])=>{
       const b=document.createElement('button');b.type='button';b.className='key'+(kind?' '+kind:'');b.textContent=label;
