@@ -56,3 +56,19 @@
 .stereo-canvas canvas{touch-action:none;display:block}
 .stereo-webgl-error{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;line-height:1.6;color:var(--muted);font-size:13px}
 .stereo-viewport-toolbar button:disabled{opacity:.42;cursor:not-allowed}
+
+/* Keyboard-visible focus for nested tool tabs and touch-friendly controls. */
+.stereo-tabs button:focus-visible,
+.stereo-workspace button:focus-visible,
+.stereo-workspace input:focus-visible,
+.stereo-workspace select:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+.stereo-tabs button { min-height: 36px; }
+.stereo-project-row .stereo-btn { min-height: 32px; }
+@media (max-width: 700px) {
+  .stereo-viewport-toolbar button,
+  .stereo-project-actions .stereo-btn,
+  .stereo-construction-actions .stereo-btn { min-height: 38px; }
+}
