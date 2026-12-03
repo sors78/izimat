@@ -160,6 +160,34 @@
           <article class="panel formula-card"><span class="formula-category">КВАДРАТНЫЕ ФУНКЦИИ</span><h2>Парабола</h2><div class="formula">xверш. = −b/(2a)</div><div class="formula">yверш. = −D/(4a)</div><div class="formula">Ось симметрии: x = −b/(2a)</div><div class="formula">D = b²−4ac</div></article>
         </div>
       </section>
+      <section class="view" id="view-geometry" aria-labelledby="geometry-title">
+        <div class="section-heading"><div><p class="eyebrow">ИНТЕРАКТИВНЫЕ ПОСТРОЕНИЯ</p><h1 id="geometry-title">Геометрия <span class="beta-pill">БЕТА</span></h1></div><span class="level-pill">2D · графики · измерения</span></div>
+        <div class="geometry-layout">
+          <div class="panel geometry-controls">
+            <div class="geometry-tabs" role="tablist" aria-label="Инструменты геометрии">
+              <button class="geometry-tab active" data-geo-mode="shapes">Фигуры</button><button class="geometry-tab" data-geo-mode="functions">Графики</button><button class="geometry-tab" data-geo-mode="points">Координаты</button>
+            </div>
+            <div class="geo-mode-panel active" data-geo-panel="shapes">
+              <label class="field-label" for="geo-shape">Фигура</label><select id="geo-shape" class="solver-input"><option value="triangle">Треугольник</option><option value="rectangle">Прямоугольник</option><option value="square">Квадрат</option><option value="circle">Окружность</option><option value="trapezoid">Трапеция</option><option value="parallelogram">Параллелограмм</option><option value="regular">Правильный многоугольник</option></select>
+              <div class="geo-params" id="geo-shape-params"></div>
+              <div class="geo-metrics" id="geo-metrics" aria-live="polite"></div>
+            </div>
+            <div class="geo-mode-panel" data-geo-panel="functions" hidden>
+              <label class="field-label" for="geo-function">Функция y = f(x)</label><input id="geo-function" class="solver-input" value="x^2 - 4" spellcheck="false"><p class="field-hint">Поддерживаются выражения калькулятора: x^2, sqrt(x), sin(x), log(x) и т. д.</p>
+              <div class="geo-range-row"><label>От x <input id="geo-xmin" type="number" value="-5" step="1"></label><label>До x <input id="geo-xmax" type="number" value="5" step="1"></label></div>
+              <button class="primary-btn" id="geo-plot">Построить график →</button>
+              <label class="geo-slider-label">Масштаб <input id="geo-scale" type="range" min="10" max="45" value="25"></label>
+            </div>
+            <div class="geo-mode-panel" data-geo-panel="points" hidden>
+              <p class="field-hint">Добавляйте точки на координатную плоскость и измеряйте расстояние между ними.</p>
+              <div class="geo-range-row"><label>X <input id="geo-point-x" type="number" value="2" step="0.5"></label><label>Y <input id="geo-point-y" type="number" value="3" step="0.5"></label></div>
+              <button class="primary-btn" id="geo-add-point">Добавить точку</button><button class="secondary-btn" id="geo-clear-points">Очистить точки</button><div id="geo-point-list" class="geo-point-list"></div><div id="geo-distance" class="geo-metrics"></div>
+            </div>
+          </div>
+          <div class="panel geometry-stage"><div class="geometry-stage-head"><div><span class="eyebrow">ИНТЕРАКТИВНАЯ ПЛОСКОСТЬ</span><h2 id="geo-stage-title">Построение фигуры</h2></div><button class="clear-link" id="geo-reset">Сбросить</button></div><div class="geo-canvas-wrap"><svg id="geo-svg" viewBox="0 0 640 440" role="img" aria-label="Геометрическое построение"><g id="geo-grid"></g><g id="geo-drawing"></g></svg></div><p class="field-hint" id="geo-caption">Изменяйте параметры — построение и измерения обновляются автоматически.</p></div>
+        </div>
+        <div class="info-strip"><span class="info-icon">i</span><p><strong>Бета-версия.</strong> Построения и измерения выполняются алгоритмически. Это интерактивный учебный инструмент для плоской геометрии и графиков функций; он не заменяет систему динамической геометрии с доказательством теорем.</p></div>
+      </section>
       <section class="view" id="view-settings" aria-labelledby="settings-title">
         <div class="section-heading"><div><p class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</p><h1 id="settings-title">Настройки</h1></div></div>
         <div class="settings-grid">
@@ -175,10 +203,11 @@
       <button class="nav-tab" data-view="equations"><span class="nav-icon">x²</span><span>Уравнения</span></button>
       <button class="nav-tab" data-view="systems"><span class="nav-icon">⎧</span><span>Системы</span></button>
       <button class="nav-tab" data-view="reference"><span class="nav-icon">▤</span><span>Формулы</span></button>
+      <button class="nav-tab" data-view="geometry"><span class="nav-icon">△</span><span>Геометрия</span></button>
       <button class="nav-tab" data-view="settings"><span class="nav-icon">⚙</span><span>Настройки</span></button>
     </nav>
 
-    <footer class="app-footer"><span>ORANGE MATH <b>v1.6.2</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
+    <footer class="app-footer"><span>ORANGE MATH <b>v1.7.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
