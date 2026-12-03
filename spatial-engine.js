@@ -34,7 +34,7 @@ export function divideSegment3(a,b,ratio) {
   return add3(a,scale3(sub3(b,a),ratio/(1+ratio)));
 }
 export function orientation2D(a,b,c) { return orient2d(a.x,a.y,b.x,b.y,c.x,c.y); }
-export function orientation3D(a,b,c,d) { return orient3d(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,d.x,d.y,d.z); }
+export function orientation3D(a,b,c,d) { return -orient3d(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,d.x,d.y,d.z); }
 export function inCircle2D(a,b,c,p) { return incircle(a.x,a.y,b.x,b.y,c.x,c.y,p.x,p.y); }
 export function inSphere3D(a,b,c,d,p) { return insphere(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,d.x,d.y,d.z,p.x,p.y,p.z); }
 
