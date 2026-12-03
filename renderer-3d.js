@@ -119,6 +119,8 @@ export class Geometry3DRenderer {
     const max=Math.max(2,...pts.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))))*2.7;
     this.camera.position.set(max,-max,max*.8);this.camera.lookAt(0,0,0);this.controls.target.set(0,0,0);this.controls.update();this.render();
   }
+  getState(){return {camera:{position:this.camera.position.toArray(),up:this.camera.up.toArray(),target:this.controls.target.toArray(),zoom:this.camera.zoom},renderMode:this.renderMode};}
+  setState(state={}){if(state.camera){const c=state.camera;if(Array.isArray(c.position)&&c.position.length===3)this.camera.position.fromArray(c.position);if(Array.isArray(c.up)&&c.up.length===3)this.camera.up.fromArray(c.up);if(Array.isArray(c.target)&&c.target.length===3)this.controls.target.fromArray(c.target);if(Number.isFinite(c.zoom)){this.camera.zoom=c.zoom;this.camera.updateProjectionMatrix();}this.controls.update();}if(state.renderMode)this.setRenderMode(state.renderMode);this.render();}
   attachTransform(object){this.transform.attach(object);}
   detachTransform(){this.transform.detach();}
   _pick(event){
