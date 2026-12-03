@@ -284,6 +284,8 @@ function editKeyboardTarget(input,key){
   if(!input)return;
   input.focus();
   const isNumber=input instanceof HTMLInputElement&&input.type==='number';
+  const isText=input instanceof HTMLTextAreaElement||(input instanceof HTMLInputElement&&['text','search','url','tel','password'].includes(input.type));
+  if(!isNumber&&!isText){showToast('Выберите текстовое или числовое поле');return;}
   if(key==='AC'){input.value='';notifyInput(input);return;}
   if(key==='BACKSPACE'){
     if(isNumber){input.value=input.value.slice(0,-1);}
