@@ -22,6 +22,7 @@ function showToast(message) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('show'), 1900);
 }
 let stereometryMountPromise = null;
+let spatialToolsMountPromise = null;
 function setView(name) {
   $$('.nav-tab').forEach(button => {
     const active = button.dataset.view === name;
@@ -33,6 +34,11 @@ function setView(name) {
   if (location.hash !== hash) history.replaceState(null, '', hash);
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (name === 'settings') renderSettings();
+  if (name === 'spatial' && !spatialToolsMountPromise) {
+    spatialToolsMountPromise = import('./spatial-tools-ui.js').then(({ mountSpatialTools }) => {
+      mountSpatialTools($('#spatial-tools-root'));
+    }).catch(error => { spatialToolsMountPromise = null; showToast('Не удалось загрузить инструменты прямых и плоскостей: ' + error.message); });
+  }
   if (name === 'stereometry' && !stereometryMountPromise) {
     stereometryMountPromise = import('./stereometry-ui.js').then(({ mountStereometry }) => {
       mountStereometry($('#stereometry-root'));
@@ -545,5 +551,5 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')modal.hidden
 renderHistory();
 try { calculateCurrent(); } catch {}
 const initialView=location.hash.replace('#','');
-if(['equations','systems','calculus','reference','geometry','stereometry','settings'].includes(initialView))setView(initialView);
+if(['equations','systems','calculus','reference','geometry','spatial','stereometry','settings'].includes(initialView))setView(initialView);
 renderSettings();
