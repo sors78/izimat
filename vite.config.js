@@ -31,10 +31,10 @@ export default defineConfig({
     sourcemap: true,
     rollupOptions: {
       output: {
-        manualChunks: {
-          three: ['three'],
-          mathTypesetting: ['katex'],
-          persistence: ['dexie']
+        manualChunks(id) {
+          if (id.includes('/node_modules/three/')) return 'three';
+          if (id.includes('/node_modules/katex/')) return 'mathTypesetting';
+          if (id.includes('/node_modules/dexie/')) return 'persistence';
         }
       }
     }
