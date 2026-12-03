@@ -119,7 +119,7 @@ export function mountStereometry(host) {
     $$('[data-stereo-panel]').forEach(p=>{p.hidden=p.dataset.stereoPanel!==name;p.classList.toggle('active',!p.hidden);});
   }
   try{
-    renderer=new Geometry3DRenderer($('#stereo-canvas'),{onSelect:item=>$('#stereo-selection').textContent='Выбран элемент: '+item.kind+(item.faceIndex===null?'':' №'+(item.faceIndex+1))+' · ('+[item.point.x,item.point.y,item.point.z].map(format).join('; ')+')'});
+    renderer=new Geometry3DRenderer($('#stereo-canvas'),{onSelect:item=>$('#stereo-selection').textContent='Выбран элемент: '+item.kind+(item.constructionId?' #'+item.constructionId:item.faceIndex===null?'':' №'+(item.faceIndex+1))+' · ('+[item.point.x,item.point.y,item.point.z].map(format).join('; ')+')',onMoveEnd:(id,position)=>{workspace.updatePoint(id,position);renderWorkspace();status('Точка и зависимые построения обновлены.');}});
   }catch(error){$('#stereo-canvas').textContent='Не удалось создать WebGL-сцену: '+error.message;status('Проверьте поддержку WebGL в браузере.');}
   SOLID_CATALOG.forEach(item=>{const option=el('option','',item.name);option.value=item.id;$('#stereo-solid').append(option);});
   $('#stereo-solid').addEventListener('change',renderParams);$('#stereo-build').addEventListener('click',buildModel);$('#stereo-params').addEventListener('change',buildModel);
@@ -128,6 +128,7 @@ export function mountStereometry(host) {
   $('#stereo-section').addEventListener('click',renderSection);$('#stereo-clear-section').addEventListener('click',()=>{renderer?.clearPlane();currentPlane=null;currentSection=null;$('#section-result').textContent='Плоскость и сечение удалены.';});
   $('#stereo-show-plane').addEventListener('click',()=>{try{
     const planes=[readPlane('plane1'),readPlane('plane2'),readPlane('plane3')];
+    renderer.clearPlaneIntersection();
     const colors=[0x5d9ee8,0xc17be8,0x24b58a];
     planes.forEach((p,i)=>renderer.setPlane(p,{id:'plane-'+(i+1),color:colors[i],opacity:.16}));
     const result=$('#plane-result');result.replaceChildren();
