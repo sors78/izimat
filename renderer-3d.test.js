@@ -62,3 +62,46 @@ test('PNG export rejects missing canvas support and invalid scale', async () => 
   renderer.domElement.toBlob=()=>{};
   await assert.rejects(Geometry3DRenderer.prototype.exportPNG.call(instance,{scale:NaN}),/положительным числом/);
 });
+
+test('WebGL context loss disables interaction and restoration safely re-enables it', () => {
+  const calls = [];
+  const instance = {
+    disposed: false,
+    contextLost: false,
+    controls: { enabled: true },
+    transform: { enabled: true },
+    onError: error => calls.push(['error', error.message]),
+    onRestore: () => calls.push(['restore']),
+    resize: () => calls.push(['resize'])
+  };
+  let prevented = false;
+  Geometry3DRenderer.prototype._handleContextLost.call(instance, { preventDefault(){ prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(instance.contextLost, true);
+  assert.equal(instance.controls.enabled, false);
+  assert.equal(instance.transform.enabled, false);
+  assert.equal(calls.length, 1);
+
+  Geometry3DRenderer.prototype._handleContextRestored.call(instance);
+  assert.equal(instance.contextLost, false);
+  assert.equal(instance.controls.enabled, true);
+  assert.equal(instance.transform.enabled, true);
+  assert.deepEqual(calls.slice(1), [['resize'], ['restore']]);
+});
+
+test('WebGL restoration does not revive a disposed renderer', () => {
+  const calls = [];
+  const instance = {
+    disposed: true,
+    contextLost: true,
+    controls: { enabled: false },
+    transform: { enabled: false },
+    resize: () => calls.push('resize'),
+    onRestore: () => calls.push('restore')
+  };
+  Geometry3DRenderer.prototype._handleContextRestored.call(instance);
+  assert.equal(instance.contextLost, true);
+  assert.equal(instance.controls.enabled, false);
+  assert.equal(instance.transform.enabled, false);
+  assert.deepEqual(calls, []);
+});
