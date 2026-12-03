@@ -4,14 +4,14 @@ import 'katex/dist/katex.min.css';
 import { SOLID_CATALOG, createSolid } from './stereometry-engine.js';
 import { Geometry3DRenderer } from './renderer-3d.js';
 import { createPlaneByEquation } from './plane-engine.js';
-import { intersectPolyhedron, intersectCurvedSolid } from './section-engine.js';
+import { intersectPolyhedron, intersectCurvedSolid, triangulateSection } from './section-engine.js';
 import { dot3, cross3, norm3, angleBetween3 } from './spatial-engine.js';
 import { saveProject, listProjects, loadProject, exportProject, importProject } from './project-storage.js';
 import { solveSolidTask } from './geometry-solver.js';
 import { ConstructionWorkspace } from './construction-workspace.js';
 
-const defaults={a:2,b:1.5,c:1.25,h:3,r:1.5,topRadius:.7,n:5};
-const labels={a:'Ребро / сторона a',b:'Верхняя сторона b',c:'Высота c',h:'Высота h',r:'Радиус r',topRadius:'Верхний радиус',n:'Число сторон n'};
+const defaults={a:2,b:1.5,c:1.25,h:3,r:1.5,topRadius:.7,n:5,shiftX:.5,shiftY:.35,shiftZ:3};
+const labels={a:'Ребро / сторона a',b:'Верхняя сторона b',c:'Высота c',h:'Высота h',r:'Радиус r',topRadius:'Верхний радиус',n:'Число сторон n',shiftX:'Смещение X',shiftY:'Смещение Y',shiftZ:'Смещение Z'};
 const metricLabels={volume:'Объём',surface:'Полная площадь',lateral:'Боковая площадь',baseArea:'Площадь основания',height:'Высота',radius:'Радиус',slantHeight:'Образующая'};
 const number=id=>Number(document.getElementById(id).value);
 const format=n=>Number.isFinite(n)?Number(n.toFixed(6)).toString():'—';
@@ -60,6 +60,7 @@ export function mountStereometry(host) {
     try{
       if(!model)buildModel();currentPlane=readPlane('section');renderer.setPlane(currentPlane);
       currentSection=model.kind==='polyhedron'?intersectPolyhedron(model,currentPlane):intersectCurvedSolid(model,currentPlane);
+      if(currentSection.kind==='polygon')currentSection.triangles=triangulateSection(currentSection,currentPlane).triangles;
       renderer.setSection(currentSection);const result=$('#section-result');result.replaceChildren();
       const names={polygon:'Многоугольное сечение',circle:'Круговое сечение',curve:'Криволинейное сечение',rectangle:'Прямоугольное сечение',point:'Касание в одной точке',degenerate:'Вырожденное сечение',empty:'Пересечения нет',partial:'Частичное сечение'};
       result.append(el('strong','',names[currentSection.kind]||currentSection.kind||'Результат'));
