@@ -190,6 +190,30 @@ export class Geometry3DRenderer {
       this.onSelect({kind,faceIndex:hit.faceIndex??null,point:{x:hit.point.x,y:hit.point.y,z:hit.point.z}});}
   }
   clearSelection(){if(this.selectedOverlay){this._remove(this.selectedOverlay);this.selectedOverlay=null;}}
+  async exportPNG({scale=2}={}){
+    if(this.disposed||!this.renderer||!this.renderer.domElement?.isConnected)throw new Error('3D-сцена недоступна для экспорта.');
+    if(this.renderer.getContext().isContextLost())throw new Error('WebGL-контекст потерян. Перезапустите 3D-сцену и повторите экспорт.');
+    const width=Math.max(1,this.host.clientWidth),height=Math.max(1,this.host.clientHeight);
+    const pixelRatio=this.renderer.getPixelRatio();
+    const factor=Math.min(3,Math.max(1,Number(scale)||2));
+    try{
+      this.renderer.setPixelRatio(factor);
+      this.renderer.setSize(width,height,false);
+      this.render();
+      const blob=await new Promise((resolve,reject)=>{
+        try{this.renderer.domElement.toBlob(value=>value?resolve(value):reject(new Error('Браузер не смог сформировать PNG-изображение.')), 'image/png');}
+        catch(error){reject(error);}
+      });
+      if(!blob.size)throw new Error('Получено пустое PNG-изображение.');
+      return blob;
+    }finally{
+      if(!this.disposed&&this.renderer){
+        this.renderer.setPixelRatio(pixelRatio);
+        this.renderer.setSize(width,height,false);
+        this.render();
+      }
+    }
+  }
   resize(){if(this.disposed||!this.host.isConnected)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);this.render();}
   render(){if(!this.renderer||this.disposed)return;this.renderer.render(this.scene,this.camera);}
   dispose(){

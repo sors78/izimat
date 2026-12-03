@@ -19,7 +19,17 @@ const metricLabels={volume:'Объём',surface:'Полная площадь',la
 const number=id=>Number(document.getElementById(id).value);
 const format=n=>Number.isFinite(n)?Number(n.toFixed(6)).toString():'—';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
-const download=(name,blob)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+const safeFilename=(value,fallback='izimat-export')=>{
+  const clean=String(value||'').normalize('NFKC').replace(/[\\\\/:*?"<>|\\u0000-\\u001f]/g,'-').replace(/\\s+/g,'-').replace(/-+/g,'-').replace(/^[-.]+|[-.]+$/g,'').slice(0,64);
+  return clean||fallback;
+};
+const download=(name,blob)=>{
+  if(!(blob instanceof Blob)||!blob.size)throw new Error('Файл экспорта пуст или не был создан.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=safeFilename(name,'izimat-export');a.style.display='none';
+  document.body.append(a);
+  try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+};
 
 export function mountStereometry(host) {
   if(!host||host.dataset.mounted==='true')return;
@@ -161,30 +171,82 @@ export function mountStereometry(host) {
     status('Проект открыт. Параметры и построения восстановлены.');
   }
   async function exportPdf(){
-    await document.fonts.load('400 30px "Noto Sans"');await document.fonts.load('700 54px "Noto Sans"');
+    if(!model)throw new Error('Сначала постройте геометрическую модель.');
+    if(!document.fonts)throw new Error('Браузер не поддерживает загрузку шрифтов для PDF.');
+    await Promise.all([document.fonts.load('400 30px "Noto Sans"'),document.fonts.load('700 48px "Noto Sans"')]);
+    if(!document.fonts.check('400 30px "Noto Sans"'))throw new Error('Шрифт Noto Sans не загрузился. Проверьте подключение ресурсов приложения и повторите экспорт.');
     const {jsPDF}=await import('jspdf');
-    const page1=document.createElement('canvas');page1.width=1200;page1.height=1600;const c1=page1.getContext('2d');
-    c1.fillStyle='#101114';c1.fillRect(0,0,page1.width,page1.height);c1.fillStyle='#ffffff';c1.font='700 54px "Noto Sans"';c1.fillText('IZIMAT 3.0 PRO',60,90);c1.font='400 36px "Noto Sans"';c1.fillText('Пространственная геометрия',60,150);
-    if(renderer?.renderer?.domElement)c1.drawImage(renderer.renderer.domElement,60,205,1080,720);
-    let y=1000;c1.font='400 30px "Noto Sans"';c1.fillText('Тело: '+($('#stereo-solid').selectedOptions[0]?.text||model?.type||'—'),60,y);y+=55;
-    for(const [key,value] of Object.entries(model?.properties||{}))if(typeof value==='number'&&y<1510){c1.fillText((metricLabels[key]||key)+': '+format(value),60,y);y+=48;}
-    if(currentSection&&y<1510){c1.fillText('Сечение: '+(currentSection.kind||'нет'),60,y);y+=48;if(Number.isFinite(currentSection.area)&&y<1510)c1.fillText('Площадь сечения: '+format(currentSection.area),60,y);}
-    const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-    doc.addImage(page1.toDataURL('image/png'),'PNG',0,0,210,297);
-    if(lastTask){
-      const page2=document.createElement('canvas');page2.width=1200;page2.height=1600;const c2=page2.getContext('2d');
-      c2.fillStyle='#101114';c2.fillRect(0,0,page2.width,page2.height);c2.fillStyle='#ffffff';c2.font='700 50px "Noto Sans"';c2.fillText('Решение задачи',60,95);c2.font='400 30px "Noto Sans"';
-      let py=170;const maxWidth=1080,lineHeight=44;
-      const wrapped=(text)=>{const words=String(text).split(/\s+/);let line='';for(const word of words){const test=line?line+' '+word:word;if(c2.measureText(test).width>maxWidth&&line){c2.fillText(line,60,py);py+=lineHeight;line=word;}else line=test;}if(line){c2.fillText(line,60,py);py+=lineHeight;}};
-      wrapped(lastTask.title||'Геометрическая задача');py+=12;
-      if(lastTask.formula){c2.font='700 34px "Noto Sans"';wrapped('Формула: '+lastTask.formula);c2.font='400 30px "Noto Sans"';}
-      if(lastTask.known?.length){py+=12;wrapped('Известные данные:');lastTask.known.forEach(v=>wrapped(v));}
-      if(lastTask.steps?.length){py+=12;wrapped('Ход решения:');lastTask.steps.forEach((v,i)=>wrapped((i+1)+'. '+v));}
-      if(Number.isFinite(lastTask.value)){py+=14;c2.font='700 38px "Noto Sans"';wrapped('Ответ: '+format(lastTask.value)+' '+(lastTask.unit||''));}
-      if(py>page2.height-40)c2.fillText('Остальные шаги решения приведены в приложении.',60,page2.height-30);
-      doc.addPage();doc.addImage(page2.toDataURL('image/png'),'PNG',0,0,210,297);
+    const pageWidth=1240,pageHeight=1754,margin=76,bottom=1660,lineHeight=43;
+    const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+    let page=null,ctx=null,y=0,pageNumber=0;
+    const newPage=()=>{
+      if(page)doc.addImage(page.toDataURL('image/jpeg',.94),'JPEG',0,0,210,297,undefined,'FAST');
+      page=document.createElement('canvas');page.width=pageWidth;page.height=pageHeight;ctx=page.getContext('2d');
+      if(!ctx)throw new Error('Не удалось создать страницу PDF.');
+      pageNumber++;ctx.fillStyle='#111318';ctx.fillRect(0,0,pageWidth,pageHeight);
+      ctx.fillStyle='#f28a3a';ctx.fillRect(margin,58,8,48);
+      ctx.fillStyle='#ffffff';ctx.font='700 25px "Noto Sans"';ctx.fillText('IZIMAT 3.0 PRO',margin+28,91);
+      ctx.fillStyle='#aeb5c0';ctx.font='400 20px "Noto Sans"';ctx.fillText('Отчёт по пространственной геометрии',margin,1700);
+      ctx.textAlign='right';ctx.fillText('Страница '+pageNumber, pageWidth-margin,1700);ctx.textAlign='left';
+      y=160;
+    };
+    const ensure=height=>{if(y+height>bottom)newPage();};
+    const heading=text=>{
+      ensure(75);ctx.fillStyle='#f28a3a';ctx.font='700 34px "Noto Sans"';ctx.fillText(String(text),margin,y);y+=58;
+    };
+    const paragraph=(value,{bold=false,indent=0,gap=0}={})=>{
+      const text=String(value??'');if(!text)return;
+      ctx.font=(bold?'700 ':'400 ')+'27px "Noto Sans"';ctx.fillStyle=bold?'#ffffff':'#e1e5eb';
+      const maxWidth=pageWidth-margin*2-indent,words=text.split(/\\s+/);let line='';
+      for(const word of words){
+        const candidate=line?line+' '+word:word;
+        if(line&&ctx.measureText(candidate).width>maxWidth){
+          ensure(lineHeight);ctx.fillText(line,margin+indent,y);y+=lineHeight;line=word;
+        }else line=candidate;
+      }
+      if(line){ensure(lineHeight);ctx.fillText(line,margin+indent,y);y+=lineHeight;}
+      y+=gap;
+    };
+    newPage();
+    ctx.fillStyle='#ffffff';ctx.font='700 48px "Noto Sans"';ctx.fillText('Отчёт по модели',margin,y);y+=70;
+    paragraph('Геометрическое тело: '+($('#stereo-solid').selectedOptions[0]?.text||model.type),{bold:true});
+    paragraph('Дата формирования: '+new Date().toLocaleString('ru-RU'));
+    heading('Трёхмерная сцена');
+    if(renderer?.renderer?.domElement?.isConnected){
+      try{
+        renderer.render();
+        const canvas=renderer.renderer.domElement;
+        const maxW=pageWidth-margin*2,maxH=590,ratio=Math.min(maxW/canvas.width,maxH/canvas.height);
+        const w=canvas.width*ratio,h=canvas.height*ratio;
+        ensure(h+42);ctx.fillStyle='#ffffff';ctx.fillRect(margin-2,y-2,w+4,h+4);
+        ctx.drawImage(canvas,margin,y,w,h);y+=h+36;
+      }catch(error){paragraph('Снимок сцены недоступен: '+error.message);}
+    }else paragraph('Изображение сцены недоступно; отчёт сформирован без него.');
+    heading('Исходные данные');
+    for(const [key,value] of Object.entries(model.parameters||{})){
+      const rendered=value&&typeof value==='object'?JSON.stringify(value):String(value);
+      paragraph((labels[key]||key)+': '+rendered,{indent:12});
     }
-    doc.save('izimat-stereometry.pdf');
+    heading('Расчётные характеристики');
+    for(const [key,value] of Object.entries(model.properties||{}))if(typeof value==='number'&&Number.isFinite(value))
+      paragraph((metricLabels[key]||key)+': '+format(value),{indent:12});
+    if(currentSection){
+      heading('Секущая плоскость');
+      paragraph('Тип сечения: '+(currentSection.kind||'не определён'));
+      if(Number.isFinite(currentSection.area))paragraph('Площадь сечения: '+format(currentSection.area));
+    }
+    if(lastTask){
+      heading('Решение задачи');
+      paragraph(lastTask.title||'Геометрическая задача',{bold:true});
+      if(lastTask.formula)paragraph('Формула: '+lastTask.formula);
+      if(lastTask.known?.length){paragraph('Известные данные:',{bold:true});lastTask.known.forEach(item=>paragraph(item,{indent:12}));}
+      if(lastTask.steps?.length){paragraph('Ход решения:',{bold:true});lastTask.steps.forEach((step,index)=>paragraph((index+1)+'. '+step,{indent:12}));}
+      if(Number.isFinite(lastTask.value))paragraph('Ответ: '+format(lastTask.value)+' '+(lastTask.unit||''),{bold:true,gap:12});
+      else if(Number.isFinite(lastTask.value)===false&&lastTask.parameter)paragraph('Ответ: '+lastTask.parameter+' = '+format(lastTask.value)+' '+(lastTask.unit||''),{bold:true});
+    }else paragraph('Пошаговое решение ещё не сформировано. Для включения решения выполните расчёт во вкладке «Решение задач».');
+    doc.addImage(page.toDataURL('image/jpeg',.94),'JPEG',0,0,210,297,undefined,'FAST');
+    const body=safeFilename($('#stereo-solid').selectedOptions[0]?.text||model.type,'model');
+    doc.save('izimat-'+body+'-report.pdf');
   }
   function renderReverseTask(){
     const result=$('#stereo-reverse-result');result.replaceChildren();
@@ -249,8 +311,22 @@ export function mountStereometry(host) {
   $('#stereo-export-json').addEventListener('click',async()=>{try{const existing=currentProjectId?await loadProject(currentProjectId):null;const id=await saveProject(collectProject(existing?.name||'Экспорт'));download('izimat-project.json',new Blob([await exportProject(id)],{type:'application/json'}));status('JSON-файл проекта экспортирован.');}catch(e){status(projectStorageError(e));}});
   $('#stereo-import-json').addEventListener('click',()=>$('#stereo-import-file').click());
   $('#stereo-import-file').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>5*1024*1024)throw new Error('Файл проекта превышает допустимый размер 5 МБ.');const id=await importProject(await file.text());await openProject(id);await renderProjects();status('Проект импортирован и сохранён локально.');}catch(error){status(projectStorageError(error));}finally{e.target.value='';}});
-  $('#stereo-export-png').addEventListener('click',()=>{try{if(!renderer)throw new Error('3D-сцена недоступна.');renderer.render();renderer.renderer.domElement.toBlob(blob=>{if(blob)download('izimat-3d.png',blob);else status('Не удалось сформировать PNG.');});}catch(e){status(e.message);}});
-  $('#stereo-export-pdf').addEventListener('click',()=>exportPdf().catch(e=>status(e.message)));
+  $('#stereo-export-png').addEventListener('click',async event=>{
+    const button=event.currentTarget;button.disabled=true;
+    try{
+      if(!renderer)throw new Error('3D-сцена недоступна.');
+      const blob=await renderer.exportPNG({scale:2});
+      const body=safeFilename($('#stereo-solid').selectedOptions[0]?.text||model?.type,'model');
+      download('izimat-'+body+'.png',blob);status('PNG сцены экспортирован в разрешении 2×.');
+    }catch(error){status('Экспорт PNG не выполнен: '+error.message);}
+    finally{button.disabled=false;}
+  });
+  $('#stereo-export-pdf').addEventListener('click',async event=>{
+    const button=event.currentTarget;button.disabled=true;
+    try{await exportPdf();status('PDF-отчёт сформирован и передан браузеру для скачивания.');}
+    catch(error){status('Экспорт PDF не выполнен: '+error.message);}
+    finally{button.disabled=false;}
+  });
   renderParams();renderWorkspace();renderProjects().catch(e=>status(e.message));renderVectors();
   getSetting('stereo.view',null).then(state=>{if(state)renderer?.setState(state);}).catch(e=>status(e.message));
   host.addEventListener('focusout',()=>{if(renderer)saveSetting('stereo.view',renderer.getState()).catch(()=>{});});
