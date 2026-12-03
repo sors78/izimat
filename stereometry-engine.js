@@ -119,7 +119,7 @@ export function createSolid(type,params={}) {
     const r=positive(p.r??1,'Radius'),h=p.h==null?2:positive(p.h,'Height');
     if(type==='sphere')return {type,kind:'sphere',parameters:{r},vertices:[],edges:[],faces:[],properties:{volume:4*Math.PI*r**3/3,surface:4*Math.PI*r*r,radius:r,circumradius:r,inradius:r}};
     if(type==='cylinder'||type==='oblique-cylinder') {
-      const shift=p.shift||{x:0,y:0,z:h};const slant=norm3(shift);if(Math.abs(shift.z)<=1e-10)throw new RangeError('Cylinder translation must separate its parallel bases');const volume=Math.PI*r*r*Math.abs(shift.z);let lateral=0;const samples=2048;for(let i=0;i<samples;i++){const t=2*Math.PI*(i+.5)/samples,projection=-shift.x*Math.sin(t)+shift.y*Math.cos(t);lateral+=r*Math.sqrt(Math.max(0,slant*slant-projection*projection))*2*Math.PI/samples;}
+      const shift=p.shift||{x:p.shiftX??0,y:p.shiftY??0,z:p.shiftZ??h};const slant=norm3(shift);if(Math.abs(shift.z)<=1e-10)throw new RangeError('Cylinder translation must separate its parallel bases');const volume=Math.PI*r*r*Math.abs(shift.z);let lateral=0;const samples=2048;for(let i=0;i<samples;i++){const t=2*Math.PI*(i+.5)/samples,projection=-shift.x*Math.sin(t)+shift.y*Math.cos(t);lateral+=r*Math.sqrt(Math.max(0,slant*slant-projection*projection))*2*Math.PI/samples;}
       return {type,kind:'cylinder',parameters:{r,h,shift},vertices:[],edges:[],faces:[],properties:{volume,surface:2*Math.PI*r*r+lateral,lateral,radius:r,height:Math.abs(shift.z),axisLength:slant,baseArea:Math.PI*r*r}};
     }
     const top=type==='truncated-cone'?(p.topRadius??r/2):0;
@@ -136,6 +136,6 @@ export const SOLID_CATALOG = Object.freeze([
   {id:'pyramid-triangle',name:'Треугольная пирамида',fields:['a','h']},{id:'pyramid-square',name:'Четырёхугольная пирамида',fields:['a','h']},
   {id:'pyramid',name:'Правильная n-угольная пирамида',fields:['n','a','h']},{id:'pyramid-frustum',name:'Усечённая правильная пирамида',fields:['n','a','b','h']},
   {id:'tetrahedron',name:'Правильный тетраэдр',fields:['a']},{id:'octahedron',name:'Октаэдр',fields:['a']},{id:'icosahedron',name:'Икосаэдр',fields:['a']},{id:'dodecahedron',name:'Додекаэдр',fields:['a']},
-  {id:'cylinder',name:'Цилиндр',fields:['r','h']},{id:'oblique-cylinder',name:'Наклонный цилиндр',fields:['r','h']},
+  {id:'cylinder',name:'Цилиндр',fields:['r','h']},{id:'oblique-cylinder',name:'Наклонный цилиндр',fields:['r','shiftX','shiftY','shiftZ']},
   {id:'cone',name:'Конус',fields:['r','h']},{id:'truncated-cone',name:'Усечённый конус',fields:['r','topRadius','h']},{id:'sphere',name:'Шар / сфера',fields:['r']}
 ]);
