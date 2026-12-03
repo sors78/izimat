@@ -34,3 +34,21 @@ test('invalid construction coordinates and nextId are rejected', () => {
   const badNextId = { ...project, workspace: { schemaVersion: 1, nextId: 1, objects: [{ id: 1, kind: 'point', position: { x: 0, y: 0, z: 0 } }] } };
   assert.throws(() => normalizeImportedProject(envelope(badNextId)), /nextId/);
 });
+
+
+test('legacy records normalize timestamps and preserve their original creation date', () => {
+  const result = normalizeImportedProject(envelope({ ...project, createdAt: '2024-01-02T03:04:05.000Z', updatedAt: '2024-02-03T04:05:06.000Z' }, 1));
+  assert.equal(result.createdAt, '2024-01-02T03:04:05.000Z');
+  assert.equal(result.updatedAt, '2024-02-03T04:05:06.000Z');
+  assert.equal(result.migratedFrom, 1);
+});
+
+test('invalid optional plane and malformed construction records are rejected', () => {
+  assert.throws(() => normalizeImportedProject(envelope({ ...project, plane: { A: 1, B: 0, C: NaN, D: 0 } })), /секущая плоскость/);
+  assert.throws(() => normalizeImportedProject(envelope({ ...project, workspace: { schemaVersion: 1, nextId: 2, objects: [{ id: 1, kind: 'unknown' }] } })));
+});
+
+test('database identifiers are not part of portable imported project data', () => {
+  const result = normalizeImportedProject(envelope({ ...project, id: 987 }));
+  assert.equal(result.id, undefined);
+});

@@ -69,8 +69,11 @@ function normalizeProject(project,sourceVersion=PROJECT_SCHEMA_VERSION){
   validateWorkspace(project.workspace);
   if(project.camera!==undefined&&project.camera!==null)finiteTree(project.camera,'camera');
   if(project.display!==undefined)finiteTree(project.display,'display');
+  if(![1,PROJECT_SCHEMA_VERSION].includes(sourceVersion))throw new Error('Версия данных проекта не поддерживается.');
   const now=new Date().toISOString();
-  return {...project,id:undefined,name:project.name.trim(),createdAt:typeof project.createdAt==='string'&&!Number.isNaN(Date.parse(project.createdAt))?project.createdAt:now,updatedAt:now,schemaVersion:PROJECT_SCHEMA_VERSION,...(sourceVersion===1?{migratedFrom:1}:{})};
+  const createdAt=typeof project.createdAt==='string'&&!Number.isNaN(Date.parse(project.createdAt))?project.createdAt:now;
+  const updatedAt=typeof project.updatedAt==='string'&&!Number.isNaN(Date.parse(project.updatedAt))?project.updatedAt:createdAt;
+  return {...project,id:undefined,name:project.name.trim(),createdAt,updatedAt,schemaVersion:PROJECT_SCHEMA_VERSION,...(sourceVersion===1?{migratedFrom:1}:{})};
 }
 export function normalizeImportedProject(source){
   const raw=typeof source==='string'?source:JSON.stringify(source);
@@ -83,17 +86,25 @@ export function normalizeImportedProject(source){
 export async function listProjects(){return db.projects.orderBy('updatedAt').reverse().toArray();}
 export async function saveProject(project){
   if(!isRecord(project))throw new TypeError('Данные проекта должны быть объектом.');
-  const now=new Date().toISOString(),name=String(project.name||'Без названия').trim().slice(0,100);
-  if(!name)throw new TypeError('Название проекта не может быть пустым.');
-  const record={...project,name,createdAt:typeof project.createdAt==='string'&&!Number.isNaN(Date.parse(project.createdAt))?project.createdAt:now,updatedAt:now,schemaVersion:PROJECT_SCHEMA_VERSION};
-  if(record.id!==undefined&&record.id!==null){
-    const id=Number(record.id);
+  const sourceVersion=Number.isInteger(project.schemaVersion)?project.schemaVersion:PROJECT_SCHEMA_VERSION;
+  const normalized=normalizeProject(project,sourceVersion);
+  const now=new Date().toISOString();
+  const record={...normalized,updatedAt:now};
+  if(project.id!==undefined&&project.id!==null){
+    const id=Number(project.id);
     if(!Number.isInteger(id)||id<1||!(await db.projects.get(id)))throw new Error('Проект для обновления не найден.');
     record.id=id;await db.projects.put(record);return id;
   }
   delete record.id;return db.projects.add(record);
 }
-export async function loadProject(id){const n=Number(id);if(!Number.isInteger(n)||n<1)return undefined;return db.projects.get(n);}
+export async function loadProject(id){
+  const n=Number(id);if(!Number.isInteger(n)||n<1)return undefined;
+  const stored=await db.projects.get(n);
+  if(!stored)return undefined;
+  const sourceVersion=Number.isInteger(stored.schemaVersion)?stored.schemaVersion:1;
+  const normalized=normalizeProject(stored,sourceVersion);
+  return {...normalized,id:n};
+}
 export async function renameProject(id,name){
   const n=Number(id),next=String(name||'').trim();
   if(!Number.isInteger(n)||n<1)throw new TypeError('Некорректный ID проекта.');
@@ -115,7 +126,8 @@ export async function saveSetting(key,value){return db.settings.put({key:String(
 export async function getSetting(key,fallback=null){const entry=await db.settings.get(String(key));return entry?entry.value:fallback;}
 export async function exportProject(id){
   const project=await loadProject(id);if(!project)throw new Error('Проект не найден.');
-  return JSON.stringify({format:'izimat-project',schemaVersion:PROJECT_SCHEMA_VERSION,exportedAt:new Date().toISOString(),project},null,2);
+  const {id:databaseId,...portableProject}=project;
+  return JSON.stringify({format:'izimat-project',schemaVersion:PROJECT_SCHEMA_VERSION,exportedAt:new Date().toISOString(),project:portableProject},null,2);
 }
 export async function importProject(source){const project=normalizeImportedProject(source);return saveProject(project);}
 export function projectStorageError(error){
