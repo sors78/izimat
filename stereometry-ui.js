@@ -1,5 +1,7 @@
 /* IZIMAT 3.0 PRO — integrated stereometry workspace. */
 import katex from 'katex';
+import '@fontsource/noto-sans/400.css';
+import '@fontsource/noto-sans/700.css';
 import 'katex/dist/katex.min.css';
 import { SOLID_CATALOG, createSolid } from './stereometry-engine.js';
 import { Geometry3DRenderer } from './renderer-3d.js';
@@ -101,15 +103,16 @@ export function mountStereometry(host) {
   }
   async function openProject(id){
     const p=await loadProject(id);if(!p)throw new Error('Проект не найден');currentProjectId=id;
-    $('#stereo-solid').value=p.solid.type;renderParams();for(const [k,v] of Object.entries(p.solid.parameters||{})){const input=$('#param-'+k);if(input)input.value=v;}
+    $('#stereo-solid').value=p.solid.type;renderParams();for(const [k,v] of Object.entries(p.solid.parameters||{})){const input=$('#param-'+k);if(input)input.value=input.dataset.json==='true'?JSON.stringify(v):v;}
     buildModel();if(p.workspace)workspace.restore(p.workspace);renderWorkspace();
     if(p.plane){for(const [k,v] of Object.entries(p.plane)){const input=$('#section-'+k);if(input)input.value=v;}renderSection();}
     status('Проект открыт. Параметры и построения восстановлены.');
   }
   async function exportPdf(){
+    await document.fonts.load('400 30px "Noto Sans"');await document.fonts.load('700 54px "Noto Sans"');
     const {jsPDF}=await import('jspdf'),canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1600;const ctx=canvas.getContext('2d');
-    ctx.fillStyle='#101114';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#ffffff';ctx.font='bold 54px Arial';ctx.fillText('IZIMAT 3.0 PRO',60,90);ctx.font='36px Arial';ctx.fillText('Пространственная геометрия',60,150);
-    ctx.drawImage(renderer.renderer.domElement,60,205,1080,720);let y=1000;ctx.font='30px Arial';ctx.fillText('Тело: '+$('#stereo-solid').selectedOptions[0].text,60,y);y+=55;
+    ctx.fillStyle='#101114';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#ffffff';ctx.font='700 54px "Noto Sans"';ctx.fillText('IZIMAT 3.0 PRO',60,90);ctx.font='400 36px "Noto Sans"';ctx.fillText('Пространственная геометрия',60,150);
+    ctx.drawImage(renderer.renderer.domElement,60,205,1080,720);let y=1000;ctx.font='400 30px "Noto Sans"';ctx.fillText('Тело: '+$('#stereo-solid').selectedOptions[0].text,60,y);y+=55;
     for(const [key,value] of Object.entries(model.properties||{}))if(typeof value==='number'){ctx.fillText((metricLabels[key]||key)+': '+format(value),60,y);y+=48;}
     if(currentSection){ctx.fillText('Сечение: '+(currentSection.kind||'нет'),60,y);y+=48;if(Number.isFinite(currentSection.area))ctx.fillText('Площадь сечения: '+format(currentSection.area),60,y);}
     const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});doc.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297);doc.save('izimat-stereometry.pdf');
