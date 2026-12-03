@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { solveEquation } from './math-engine.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = name => readFileSync(resolve(root, name), 'utf8');
@@ -21,7 +22,7 @@ test('PWA manifest is valid JSON and references existing app icons', () => {
 test('service worker caches all runtime modules and has a versioned cache key', () => {
   const sw = read('service-worker.js');
   for (const file of ['./index.html','./styles.css','./app.js','./math-engine.js','./geometry-engine.js','./manifest.webmanifest']) assert.ok(sw.includes(`'${file}'`), `cached ${file}`);
-  assert.match(sw, /izimat-shell-v2\.0\.2/);
+  assert.match(sw, /izimat-shell-v2\.0\.3/);
 });
 
 test('navigation tabs map to existing views, including calculus and geometry', () => {
@@ -63,12 +64,12 @@ test('calculus example buttons set their stated integration limits', () => {
   assert.match(read('app.js'), /button\.dataset\.integralTo/);
 });
 
-test('version metadata is consistent at 2.0.2', () => {
+test('version metadata is consistent at 2.0.3', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('index.html');
-  assert.equal(pkg.version, '2.0.2');
-  assert.match(html, /IZIMAT\s*<b>v2\.0\.2<\/b>/);
-  assert.match(html, /ВЕРСИЯ 2\.0\.2/);
+  assert.equal(pkg.version, '2.0.3');
+  assert.match(html, /IZIMAT\s*<b>v2\.0\.3<\/b>/);
+  assert.match(html, /ВЕРСИЯ 2.0.3/);
 });
 
 test('mobile and tablet responsive breakpoints exist', () => {
@@ -95,8 +96,29 @@ test('geometry contains all four matching mode tabs and panels', () => {
   }
 });
 
-test('release metadata and offline cache are 2.0.2', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '2.0.2');
-  assert.ok(read('index.html').includes('ВЕРСИЯ 2.0.2'));
-  assert.ok(read('service-worker.js').includes('izimat-shell-v2.0.2'));
+test('release metadata and offline cache are 2.0.3', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '2.0.3');
+  assert.ok(read('index.html').includes('ВЕРСИЯ 2.0.3'));
+  assert.ok(read('service-worker.js').includes('izimat-shell-v2.0.3'));
+});
+
+
+test('all solver keyboards expose x and expression-power insertion', () => {
+  const app = read('app.js');
+  assert.match(app, /\['x','x','utility'\]/);
+  assert.match(app, /\['xʸ','POWER','operator'\]/);
+  assert.match(app, /key==='POWER'.*\^\(\)/);
+  assert.match(app, /\['x','x'\],\['xʸ','POWER'\]/);
+});
+
+test('calculator power key inserts an editable exponent expression', () => {
+  const app = read('app.js');
+  assert.match(app, /insertAtCursor\('\^\(\)'\)/);
+  assert.match(read('index.html'), /data-insert="x"/);
+});
+
+
+test('equation solver handles a variable raised to a logarithmic expression', () => {
+  const result = solveEquation('x^(log_5(125)) = 8');
+  assert.ok(result.roots.some(root => Math.abs(root - 2) < 1e-8));
 });

@@ -260,12 +260,14 @@ const solverKeys=[
   ['7','7'],['8','8'],['9','9'],['×','*','operator'],
   ['4','4'],['5','5'],['6','6'],['−','-','operator'],
   ['1','1'],['2','2'],['3','3'],['+','+','operator'],
-  ['0','0'],['.','.'],['xʸ','^','operator'],['=','=','equals']
+  ['0','0'],['.','.'],['x','x','utility'],['xʸ','POWER','operator'],['=','=','equals']
 ];
 const solverFunctions=[
-  ['x²','^2'],['xʸ','^('],['√x','sqrt('],['ⁿ√x','root('],
-  ['logₐ','log_'],['log₂','log_2('],['lg','log('],['ln','ln('],
+  ['x','x'],['xʸ','POWER'],['x²','^2'],['x³','^3'],
+  ['√x','sqrt('],['∛x','cbrt('],['|x|','abs('],['ⁿ√x','root('],
+  ['logₐ','log_'],['log₂','log2('],['lg','log('],['ln','ln('],
   ['sin','sin('],['cos','cos('],['tg','tan('],['ctg','cot('],
+  ['arcsin','asin('],['arccos','acos('],['arctg','atan('],['exp','exp('],
   ['π','pi'],['e','e'],['n!','!'],[';',';']
 ];
 function getKeyboardTarget(host){
@@ -296,6 +298,7 @@ function editKeyboardTarget(input,key){
     }
     notifyInput(input);return;
   }
+  if(key==='POWER'&&!isNumber){const start=input.selectionStart??input.value.length,end=input.selectionEnd??input.value.length;input.setRangeText('^()',start,end,'end');input.setSelectionRange(start+2,start+2);notifyInput(input);return;}
   const value=key==='÷'?'/':key==='×'?'*':key==='−'?'-':key;
   if(isNumber){
     if(!/^[0-9.]$/.test(value)&&value!=='-')return;
@@ -388,7 +391,7 @@ $$('[data-key]').forEach(button=>button.addEventListener('click',()=>{
   }
   if(key==='=') { if(state.template) { showToast('Сначала вставьте заполненную функцию'); return; } calculateCurrent(); return; }
   if(typeIntoActiveSlot(key)) return;
-  if(key==='^') { startTemplate('exponent'); return; }
+  if(key==='^') { insertAtCursor('^()'); const input=$('#expression'); const p=input.selectionStart??input.value.length; input.setSelectionRange(Math.max(0,p-1),Math.max(0,p-1)); return; }
   insertAtCursor(key); $('#calc-result').textContent='—'; state.result=null;
 }));
 $('#backspace').addEventListener('click',()=>{
