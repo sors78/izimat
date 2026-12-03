@@ -66,7 +66,7 @@ export class Geometry3DRenderer {
         const points=object.kind==='segment'?[start,end]:[start.clone().addScaledVector(direction.clone().normalize(),-5),end];
         this.constructionRoot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:object.kind==='vector'?0x24b58a:0xe5a34c})));continue;
       }
-      if(object.kind==='circle'){const geometry=new THREE.CircleGeometry(object.radius,64),mesh=new THREE.LineLoop(new THREE.EdgesGeometry(geometry),new THREE.LineBasicMaterial({color:0x24b58a}));mesh.position.set(object.center.x,object.center.y,object.center.z);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(object.normal.x,object.normal.y,object.normal.z));this.constructionRoot.add(mesh);}
+      if(object.kind==='circle'){const points=[];for(let i=0;i<64;i++){const t=2*Math.PI*i/64;points.push(new THREE.Vector3(object.radius*Math.cos(t),object.radius*Math.sin(t),0));}const mesh=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x24b58a}));mesh.position.set(object.center.x,object.center.y,object.center.z);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(object.normal.x,object.normal.y,object.normal.z));this.constructionRoot.add(mesh);}
     }
     this.render();
   }
