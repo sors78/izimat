@@ -19,6 +19,34 @@ export function getRenderModeVisibility(mode) {
   return visibility;
 }
 
+/** Return a normalized camera direction scaled to the requested target distance. */
+export function getCameraPresetOffset(mode, distance) {
+  if (!Number.isFinite(distance) || distance <= 0) {
+    throw new RangeError('Camera distance must be positive and finite');
+  }
+  const directions = {
+    front: [0, -1, 0],
+    back: [0, 1, 0],
+    top: [0, 0, 1],
+    side: [1, 0, 0],
+    isometric: [1, -1, 0.8]
+  };
+  const direction = directions[mode] || directions.isometric;
+  const length = Math.hypot(...direction);
+  return direction.map(component => component / length * distance);
+}
+
+/** Distance needed to fit a bounding sphere inside a perspective viewport. */
+export function getCameraFitDistance(radius, fovDegrees, aspect, padding = 1.2) {
+  if (![radius, fovDegrees, aspect, padding].every(Number.isFinite) ||
+      radius <= 0 || fovDegrees <= 0 || fovDegrees >= 180 || aspect <= 0 || padding < 1) {
+    throw new RangeError('Invalid camera fit parameters');
+  }
+  const halfVerticalFov = THREE.MathUtils.degToRad(fovDegrees / 2);
+  const limitingHalfFov = Math.atan(Math.tan(halfVerticalFov) * Math.min(1, aspect));
+  return radius / Math.sin(limitingHalfFov) * padding;
+}
+
 export class Geometry3DRenderer {
   constructor(host,{onSelect=()=>{},onMoveEnd=()=>{},onError=()=>{}}={}) {
     if(!host)throw new TypeError('3D host element is required');
@@ -37,8 +65,10 @@ export class Geometry3DRenderer {
     host.replaceChildren(this.renderer.domElement);
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);
     this.controls.enableDamping=true;this.controls.dampingFactor=.08;this.controls.enablePan=true;
-    this.controls.screenSpacePanning=false;this.controls.minDistance=.35;this.controls.maxDistance=250;
+    this.controls.screenSpacePanning=false;this.controls.minDistance=.01;this.controls.maxDistance=1000;
     this.controls.rotateSpeed=.72;this.controls.zoomSpeed=.9;this.controls.panSpeed=.8;this.controls.target.set(0,0,0);
+    this.controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};
+    this.controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_PAN};
     this.controls.addEventListener('change',()=>this._scheduleRender());
     this.scene.add(new THREE.HemisphereLight(0xffffff,0x444455,2.1));
     const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(5,-6,9);this.scene.add(key);
@@ -51,7 +81,14 @@ export class Geometry3DRenderer {
     this.transform.addEventListener('mouseUp',()=>{const object=this.transform.object;if(object?.userData?.constructionId){const p=object.position;this.onMoveEnd(object.userData.constructionId,{x:p.x,y:p.y,z:p.z});this.activeConstructionId=null;}});
     this.pointerUpHandler=e=>this._pick(e);
     this.renderer.domElement.addEventListener('pointerup',this.pointerUpHandler);
-    this.contextLostHandler=event=>{event.preventDefault();this.onError(new Error('WebGL-контекст потерян. Перезагрузите раздел 3D-сцены.'));};
+    this.contextLostHandler=event=>{
+      event.preventDefault();
+      if(this.contextLost)return;
+      this.contextLost=true;
+      this.controls.enabled=false;
+      this.transform.enabled=false;
+      this.onError(new Error('WebGL-контекст потерян. Перезагрузите раздел 3D-сцены.'));
+    };
     this.renderer.domElement.addEventListener('webglcontextlost',this.contextLostHandler,false);
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.render();
   }
@@ -175,9 +212,8 @@ export class Geometry3DRenderer {
   }
   clearSection(){if(this.sectionObject){this._remove(this.sectionObject);this.sectionObject=null;}}
   setCamera(mode){
-    const distance=Math.max(4,this.camera.position.distanceTo(this.controls.target));
-    const positions={front:[0,-distance,0],back:[0,distance,0],top:[0,0,distance],side:[distance,0,0],isometric:[distance,-distance,distance*.8]};
-    const offset=positions[mode]||positions.isometric;
+    const distance=Math.max(.04,this.camera.position.distanceTo(this.controls.target));
+    const offset=getCameraPresetOffset(mode,distance);
     this.camera.position.copy(this.controls.target).add(new THREE.Vector3(...offset));
     this.camera.up.set(0,0,1);
     if(mode==='top')this.camera.up.set(0,1,0);
@@ -188,12 +224,15 @@ export class Geometry3DRenderer {
     const bounds=new THREE.Box3().setFromObject(this.solidRoot);
     if(bounds.isEmpty())return;
     const sphere=bounds.getBoundingSphere(new THREE.Sphere());
-    const radius=Math.max(sphere.radius,.05),halfFov=THREE.MathUtils.degToRad(this.camera.fov/2);
-    const distance=radius/Math.sin(halfFov)*1.2;
+    const radius=Math.max(sphere.radius,.000001);
+    const aspect=Math.max(.01,this.host.clientWidth/Math.max(1,this.host.clientHeight));
+    const distance=getCameraFitDistance(radius,this.camera.fov,aspect,1.2);
     const direction=new THREE.Vector3(1,-1,.8).normalize();
     this.controls.target.copy(sphere.center);
     this.camera.position.copy(sphere.center).addScaledVector(direction,distance);
-    this.camera.near=Math.max(.001,radius/1000);this.camera.far=Math.max(100,distance+radius*12);
+    this.camera.near=Math.max(.000001,radius/1000);this.camera.far=Math.max(100,distance+radius*12);
+    this.controls.minDistance=Math.max(.000001,radius*.01);
+    this.controls.maxDistance=Math.max(1000,distance*8);
     this.camera.updateProjectionMatrix();this.camera.up.set(0,0,1);this.camera.lookAt(sphere.center);
     this.controls.update();this.render();
   }
