@@ -255,23 +255,113 @@ $$('[data-theme-choice]').forEach(b=>b.addEventListener('click',()=>{state.theme
 $$('[name="fn-layout"]').forEach(r=>r.addEventListener('change',()=>{state.fnLayout=r.value;localStorage.setItem('orange-math-fn-layout',state.fnLayout);applyPreferences();}));
 applyPreferences();
 $('#settings-btn').addEventListener('click',()=>setView('settings'));
-const solverKeys=['7','8','9','(',')','⌫','4','5','6','x','y','÷','1','2','3','+','−','×','0','.','=','^','√','AC','π','log(','ln(','sin(','cos(',';'];
-function renderSolverKeypads(){
-  $$('.solver-keypad').forEach(host=>{host.replaceChildren();const targets=host.dataset.target.split(',');
-    solverKeys.forEach(key=>{const b=document.createElement('button');b.type='button';b.textContent=key;if(['⌫','AC','=','√','log(','ln(','sin(','cos('].includes(key))b.classList.add('action');b.addEventListener('click',()=>{
-      let target=targets.length===1?targets[0]:state.solverTarget;
-      if(!targets.includes(target))target=targets[0];
-      const input=$('#'+target);if(!input)return;input.focus();
-      if(key==='='){target==='equation-input'?solveEquationCurrent():solveSystemCurrent();return;}
-      if(key==='AC'){input.value='';return;}
+const solverKeys=[
+  ['AC','AC','utility'],['(','(','utility'],[')',')','utility'],['÷','/','operator'],
+  ['7','7'],['8','8'],['9','9'],['×','*','operator'],
+  ['4','4'],['5','5'],['6','6'],['−','-','operator'],
+  ['1','1'],['2','2'],['3','3'],['+','+','operator'],
+  ['0','0'],['.','.'],['xʸ','^','operator'],['=','=','equals']
+];
+const solverFunctions=[
+  ['x²','^2'],['xʸ','^('],['√x','sqrt('],['ⁿ√x','root('],
+  ['logₐ','log_'],['log₂','log_2('],['lg','log('],['ln','ln('],
+  ['sin','sin('],['cos','cos('],['tg','tan('],['ctg','cot('],
+  ['π','pi'],['e','e'],['n!','!'],[';',';']
+];
+function getKeyboardTarget(host){
+  const targets=(host.dataset.target||'').split(',').filter(Boolean);
+  if(host.dataset.scope==='geometry'){
+    const active=document.getElementById(state.solverTarget);
+    return active&&active.closest('#view-geometry')?active:$('#geo-function');
+  }
+  if(targets.includes(state.solverTarget))return document.getElementById(state.solverTarget);
+  return targets.length?document.getElementById(targets[0]):null;
+}
+function notifyInput(input){
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function editKeyboardTarget(input,key){
+  if(!input)return;
+  input.focus();
+  const isNumber=input instanceof HTMLInputElement&&input.type==='number';
+  const isText=input instanceof HTMLTextAreaElement||(input instanceof HTMLInputElement&&['text','search','url','tel','password'].includes(input.type));
+  if(!isNumber&&!isText){showToast('Выберите текстовое или числовое поле');return;}
+  if(key==='AC'){input.value='';notifyInput(input);return;}
+  if(key==='BACKSPACE'){
+    if(isNumber){input.value=input.value.slice(0,-1);}
+    else{
       const start=input.selectionStart??input.value.length,end=input.selectionEnd??input.value.length;
-      if(key==='⌫'){if(start!==end)input.setRangeText('',start,end,'end');else if(start>0)input.setRangeText('',start-1,start,'end');}
-      else {const val=key==='√'?'sqrt(':key==='÷'?'/':key==='×'?'*':key==='−'?'-':key;input.setRangeText(val,start,end,'end');}
-    });host.append(b);});
+      if(start!==end)input.setRangeText('',start,end,'end');
+      else if(start>0)input.setRangeText('',start-1,start,'end');
+    }
+    notifyInput(input);return;
+  }
+  const value=key==='÷'?'/':key==='×'?'*':key==='−'?'-':key;
+  if(isNumber){
+    if(!/^[0-9.]$/.test(value)&&value!=='-')return;
+    if(value==='.'&&input.value.includes('.'))return;
+    input.value+=value;
+  }else{
+    const start=input.selectionStart??input.value.length,end=input.selectionEnd??input.value.length;
+    input.setRangeText(value,start,end,'end');
+  }
+  notifyInput(input);
+}
+function runKeyboardAction(input){
+  if(!input)return;
+  const id=input.id;
+  if(id==='equation-input')solveEquationCurrent();
+  else if(id==='system-equation-1'||id==='system-equation-2')solveSystemCurrent();
+  else if(id==='derivative-expression'||id==='derivative-at')calculateDerivativeCurrent();
+  else if(id==='integral-expression'||id==='integral-from'||id==='integral-to')calculateIntegralCurrent();
+  else if(id==='geo-function')plotFunction();
+  else if(id==='geo-point-x'||id==='geo-point-y')$('#geo-add-point').click();
+  else if(id.startsWith('geo-known-'))solveGeoProblem();
+  else if(id.startsWith('geo-'))drawShape();
+}
+function renderSolverKeypads(){
+  $$('.solver-keypad').forEach(host=>{
+    host.replaceChildren();
+    const wrap=document.createElement('div');wrap.className='solver-keyboard';
+    const head=document.createElement('div');head.className='solver-keypad-head';
+    const caption=document.createElement('span');caption.textContent='КЛАВИАТУРА';
+    const actions=document.createElement('div');
+    const del=document.createElement('button');del.type='button';del.className='clear-link';del.textContent='⌫';del.setAttribute('aria-label','Удалить символ');
+    del.addEventListener('click',()=>editKeyboardTarget(getKeyboardTarget(host),'BACKSPACE'));
+    const fn=document.createElement('button');fn.type='button';fn.className='solver-fn-toggle';fn.textContent='Fn';fn.setAttribute('aria-expanded','false');
+    actions.append(del,fn);head.append(caption,actions);
+    const grid=document.createElement('div');grid.className='solver-key-grid';
+    solverKeys.forEach(([label,value,kind])=>{
+      const b=document.createElement('button');b.type='button';b.className='key'+(kind?' '+kind:'');b.textContent=label;
+      b.addEventListener('click',()=>{
+        const input=getKeyboardTarget(host);if(!input)return;
+        if(value==='='){runKeyboardAction(input);return;}
+        editKeyboardTarget(input,value==='AC'?'AC':value);
+      });
+      grid.append(b);
+    });
+    const drawer=document.createElement('div');drawer.className='solver-fn-drawer';drawer.hidden=true;
+    solverFunctions.forEach(([label,value])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=label;
+      b.addEventListener('click',()=>{
+        const input=getKeyboardTarget(host);if(!input)return;
+        if(input instanceof HTMLInputElement&&input.type==='number'){showToast('Функции доступны в текстовых полях');return;}
+        editKeyboardTarget(input,value);
+      });
+      drawer.append(b);
+    });
+    fn.addEventListener('click',()=>{
+      drawer.hidden=!drawer.hidden;fn.setAttribute('aria-expanded',String(!drawer.hidden));fn.classList.toggle('active',!drawer.hidden);
+    });
+    wrap.append(head,grid,drawer);host.append(wrap);
   });
 }
-$$(['#system-equation-1','#system-equation-2'].join(',')).forEach(input=>input.addEventListener('focus',()=>{state.solverTarget=input.id;}));
-renderSolverKeypads();applyPreferences();
+document.addEventListener('focusin',event=>{
+  const input=event.target;
+  if((input instanceof HTMLInputElement||input instanceof HTMLTextAreaElement)&&input.id)state.solverTarget=input.id;
+});
+renderSolverKeypads();
+applyPreferences();
 
 // Main navigation
 $$('.nav-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
@@ -323,7 +413,7 @@ $$('[data-equation]').forEach(button=>button.addEventListener('click',()=>{$('#e
 $('#solve-system').addEventListener('click',solveSystemCurrent);
 $('#system-equation-1').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();solveSystemCurrent();}});
 $('#system-equation-2').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();solveSystemCurrent();}});
-$('[data-system-a]').forEach(button=>button.addEventListener('click',()=>{$('#system-equation-1').value=button.dataset.systemA;$('#system-equation-2').value=button.dataset.systemB;solveSystemCurrent();}));
+$$('[data-system-a]').forEach(button=>button.addEventListener('click',()=>{$('#system-equation-1').value=button.dataset.systemA;$('#system-equation-2').value=button.dataset.systemB;solveSystemCurrent();}));
 // Calculus tools: symbolic differentiation and adaptive Simpson integration.
 function showCalculusError(target,message){$(target).textContent=message;}
 function calculateDerivativeCurrent(){
@@ -433,13 +523,6 @@ if(!Number.isFinite(answer))return showToast('Не удалось получит
 $('#geo-problem-shape').addEventListener('change',geoProblemFields);$('#geo-problem-find').addEventListener('change',renderGeoProblemInputs);$('#geo-problem-solve').addEventListener('click',solveGeoProblem);geoProblemFields();
 
 drawGrid();shapeFields();
-
-// Геометрическая экранная клавиатура: ввод в последнее активное числовое поле.
-let geoFocusedInput=null;
-document.addEventListener('focusin',e=>{if(e.target.matches('#view-geometry input[type="number"],#view-geometry input:not([type])'))geoFocusedInput=e.target;});
-$('#geometry-keypad').addEventListener('click',e=>{const b=e.target.closest('[data-geo-key]');if(!b)return;const k=b.dataset.geoKey;if(!geoFocusedInput||!geoFocusedInput.isConnected){geoFocusedInput=$('#geo-known-a')||$('#geo-point-x')||$('#geo-xmin');}if(!geoFocusedInput)return;geoFocusedInput.focus();let v=geoFocusedInput.value;const expressionField=geoFocusedInput.id==='geo-function';if(k==='='){if(expressionField)plotFunction();return;}if(k==='AC'){geoFocusedInput.value='';}else if(k==='⌫'){geoFocusedInput.value=v.slice(0,-1);}else if(k==='±'){geoFocusedInput.value=v.startsWith('-')?v.slice(1):'-'+v;}else if(expressionField){const map={'÷':'/','×':'*','−':'-','√':'sqrt(','x²':'x^2','π':'pi'};geoFocusedInput.value=v+(map[k]??k);}else if(/[0-9.]/.test(k)&&k.length===1){geoFocusedInput.value=v+k;}else if(k==='−'){geoFocusedInput.value=v.startsWith('-')?v.slice(1):'-'+v;}else{showToast('Операторы доступны в поле функции y = f(x)');return;}geoFocusedInput.dispatchEvent(new Event('input',{bubbles:true}));});
-$('#geo-key-clear').addEventListener('click',()=>{if(geoFocusedInput){geoFocusedInput.value='';geoFocusedInput.focus();}});
-
 
 // About modal
 const modal=$('#about-modal');
