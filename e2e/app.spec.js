@@ -56,3 +56,38 @@ test('the solid selector and parameter edits recalculate properties', async ({ p
   await page.locator('#stereo-build').click();
   await expect(page.locator('#stereo-metrics')).toContainText('27');
 });
+
+
+test('all primary navigation destinations resolve to an accessible view', async ({ page }) => {
+  await page.goto('./');
+  const tabs = page.locator('.nav-tab');
+  const count = await tabs.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const tab = tabs.nth(i);
+    const view = await tab.getAttribute('data-view');
+    await tab.click();
+    await expect(page.locator(`#view-${view}`)).toBeVisible();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    await expect(tab).toHaveAttribute('aria-controls', `view-${view}`);
+  }
+});
+
+test('unknown deep links safely fall back to the calculator', async ({ page }) => {
+  await page.goto('./#missing-view');
+  await expect(page.locator('#view-calc')).toBeVisible();
+  await expect(page.locator('[data-view="calc"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/#calc$/);
+});
+
+test('stereometry workspace stays within a narrow mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('./#stereometry');
+  await expect(page.locator('#stereo-canvas')).toBeVisible();
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth
+  }));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+  await expect(page.locator('[data-stereo-tab="bodies"]')).toHaveAttribute('aria-selected', 'true');
+});

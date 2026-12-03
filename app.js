@@ -23,16 +23,20 @@ function showToast(message) {
 }
 let stereometryMountPromise = null;
 let spatialToolsMountPromise = null;
-function setView(name) {
+function setView(name, { syncHash = true, scroll = true } = {}) {
+  const target = $$('.view').find(section => section.id === `view-${name}`);
+  const targetTab = $$('.nav-tab').find(button => button.dataset.view === name);
+  if (!target || !targetTab) return false;
   $$('.nav-tab').forEach(button => {
-    const active = button.dataset.view === name;
+    const active = button === targetTab;
     button.classList.toggle('active', active);
-    button.setAttribute('aria-current', active ? 'page' : 'false');
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   });
-  $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${name}`));
+  $$('.view').forEach(section => section.classList.toggle('active', section === target));
   const hash = name === 'calc' ? '#calc' : `#${name}`;
-  if (location.hash !== hash) history.replaceState(null, '', hash);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (syncHash && location.hash !== hash) history.replaceState(null, '', hash);
+  if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
   if (name === 'settings') renderSettings();
   if (name === 'spatial' && !spatialToolsMountPromise) {
     spatialToolsMountPromise = import('./spatial-tools-ui.js').then(({ mountSpatialTools }) => {
@@ -44,6 +48,7 @@ function setView(name) {
       mountStereometry($('#stereometry-root'));
     }).catch(error => { stereometryMountPromise = null; showToast('Не удалось загрузить 3D-модуль: ' + error.message); });
   }
+  return true;
 }
 function insertAtCursor(text) {
   const input = $('#expression');
@@ -380,7 +385,7 @@ renderSolverKeypads();
 applyPreferences();
 
 // Main navigation
-$$('.nav-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
+$$$('.nav-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
 // Angle selection
 $$('[data-angle]').forEach(button=>button.addEventListener('click',()=>{
   state.angleMode=button.dataset.angle;
@@ -551,5 +556,6 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')modal.hidden
 renderHistory();
 try { calculateCurrent(); } catch {}
 const initialView=location.hash.replace('#','');
-if(['equations','systems','calculus','reference','geometry','spatial','stereometry','settings'].includes(initialView))setView(initialView);
+const knownViews=$$('.nav-tab').map(button=>button.dataset.view);
+setView(knownViews.includes(initialView)?initialView:'calc',{syncHash:true,scroll:false});
 renderSettings();

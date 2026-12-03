@@ -72,3 +72,20 @@
   .stereo-project-actions .stereo-btn,
   .stereo-construction-actions .stereo-btn { min-height: 38px; }
 }
+
+
+/* Mobile integration safeguards for long project names and compact controls. */
+.stereo-project-row,
+.stereo-project-link,
+.stereo-project-actions,
+.stereo-viewport-toolbar,
+.stereo-viewport-toolbar > div { min-width:0; max-width:100%; }
+.stereo-project-row { flex-wrap:wrap; }
+.stereo-project-link { overflow-wrap:anywhere; }
+.stereo-viewport-toolbar > div { display:flex; flex-wrap:wrap; }
+@media(max-width:700px) {
+  .stereo-controls,
+  .stereo-properties,
+  .stereo-viewport-panel { min-width:0; max-width:100%; }
+  .stereo-project-row .stereo-btn { flex:0 0 auto; }
+}
