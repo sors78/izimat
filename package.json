@@ -1,11 +1,34 @@
 {
   "name": "izimat-pwa",
-  "version": "2.0.3",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.12.0" },
   "scripts": {
-    "check": "node --check app.js && node --check math-engine.js && node --check geometry-engine.js && node --check service-worker.js",
+    "dev": "vite --host 0.0.0.0",
+    "check": "node --check app.js && node --check math-engine.js && node --check geometry-engine.js && node --check spatial-engine.js && node --check stereometry-engine.js && node --check plane-engine.js && node --check section-engine.js && node --check renderer-3d.js && node --check stereometry-ui.js && node --check project-storage.js && node --check construction-workspace.js && node --check geometry-solver.js && node --check service-worker.js && node --check src/sw.js && tsc --noEmit",
     "test": "node --test *.test.js",
-    "verify": "npm run check && npm test"
+    "test:e2e": "playwright test",
+    "build": "vite build",
+    "preview": "vite preview",
+    "verify": "npm run check && npm test && npm run build"
+  },
+  "dependencies": {
+    "dexie": "4.4.7",
+    "earcut": "3.2.4",
+    "gl-matrix": "3.4.4",
+    "jspdf": "4.2.1",
+    "katex": "0.19.1",
+    "robust-predicates": "3.0.3",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "fast-check": "4.11.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
+    "vite-plugin-pwa": "2.0.0",
+    "workbox-core": "7.4.1",
+    "workbox-precaching": "7.4.1"
   }
 }
