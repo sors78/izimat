@@ -63,10 +63,10 @@ test('calculus example buttons set their stated integration limits', () => {
   assert.match(read('app.js'), /button\.dataset\.integralTo/);
 });
 
-test('version metadata is consistent at 2.0.2', () => {
+test('version metadata is consistent at 2.0.3', () => {
   const pkg = JSON.parse(read('package.json'));
   const html = read('index.html');
-  assert.equal(pkg.version, '2.0.2');
+  assert.equal(pkg.version, '2.0.3');
   assert.match(html, /IZIMAT\s*<b>v2\.0\.2<\/b>/);
   assert.match(html, /ВЕРСИЯ 2\.0\.2/);
 });
@@ -95,8 +95,23 @@ test('geometry contains all four matching mode tabs and panels', () => {
   }
 });
 
-test('release metadata and offline cache are 2.0.2', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '2.0.2');
-  assert.ok(read('index.html').includes('ВЕРСИЯ 2.0.2'));
-  assert.ok(read('service-worker.js').includes('izimat-shell-v2.0.2'));
+test('release metadata and offline cache are 2.0.3', () => {
+  assert.equal(JSON.parse(read('package.json')).version, '2.0.3');
+  assert.ok(read('index.html').includes('ВЕРСИЯ 2.0.3'));
+  assert.ok(read('service-worker.js').includes('izimat-shell-v2.0.3'));
+});
+
+
+test('all solver keyboards expose x and expression-power insertion', () => {
+  const app = read('app.js');
+  assert.match(app, /\['x','x','utility'\]/);
+  assert.match(app, /\['xʸ','POWER','operator'\]/);
+  assert.match(app, /key==='POWER'.*\^\(\)/);
+  assert.match(app, /\['x','x'\],\['xʸ','POWER'\]/);
+});
+
+test('calculator power key inserts an editable exponent expression', () => {
+  const app = read('app.js');
+  assert.match(app, /insertAtCursor\('\^\(\)'\)/);
+  assert.match(read('index.html'), /data-insert="x"/);
 });
