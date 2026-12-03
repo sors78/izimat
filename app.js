@@ -413,7 +413,7 @@ $$('[data-equation]').forEach(button=>button.addEventListener('click',()=>{$('#e
 $('#solve-system').addEventListener('click',solveSystemCurrent);
 $('#system-equation-1').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();solveSystemCurrent();}});
 $('#system-equation-2').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();solveSystemCurrent();}});
-$('[data-system-a]').forEach(button=>button.addEventListener('click',()=>{$('#system-equation-1').value=button.dataset.systemA;$('#system-equation-2').value=button.dataset.systemB;solveSystemCurrent();}));
+$$('[data-system-a]').forEach(button=>button.addEventListener('click',()=>{$('#system-equation-1').value=button.dataset.systemA;$('#system-equation-2').value=button.dataset.systemB;solveSystemCurrent();}));
 // Calculus tools: symbolic differentiation and adaptive Simpson integration.
 function showCalculusError(target,message){$(target).textContent=message;}
 function calculateDerivativeCurrent(){
