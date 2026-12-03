@@ -16,7 +16,7 @@ test('forward solver delegates to the solid engine and reports dimensional units
   assert.equal(cube.dimension,'L³');
   assert.equal(cube.unit,'см³');
   assert.equal(cube.formula,'V = a^{3}');
-  assert.ok(cube.steps.some(step=>step.includes('Подставляем')));
+  assert.ok(cube.steps.some(step=>step.startsWith('Подстановка:')&&step.includes('3')));
   assert.ok(cube.known.some(line=>line==='a = 3 см'));
   const sphere=solveSolidTask('sphere',{r:2},'surface',{unit:'m'});
   near(sphere.value,16*Math.PI);
@@ -86,4 +86,22 @@ test('reverse calculations do not accept mixed or unknown unit labels',()=>{
   assert.equal(LENGTH_UNITS.cm.volume,'см³');
   assert.throws(()=>solveSolidTask('cube',{a:2},'volume',{unit:'inch'}),/единица измерения/i);
   assert.equal(QUANTITY_DIMENSIONS.volume,'L³');
+});
+
+test('unknown parameter names are rejected instead of being silently ignored', () => {
+  const result = solveGeometryProblem({type:'cube',quantity:'volume',target:27,known:{a:3,side:3}});
+  assert.equal(result.status,'invalid-data');
+  assert.match(result.message,/не относится к выбранному телу/i);
+});
+
+test('consistency checks remain scale-relative for very small solids', () => {
+  const result = solveGeometryProblem({type:'cube',quantity:'volume',target:1.1e-18,known:{a:1e-6}});
+  assert.equal(result.status,'contradictory-data');
+});
+
+test('forward steps show real numeric substitutions for common solids', () => {
+  const cube = solveSolidTask('cube',{a:2},'volume');
+  assert.ok(cube.steps.some(step=>step.includes('V = 2³ = 8')));
+  const cuboid = solveSolidTask('cuboid',{a:2,b:3,c:4},'surface');
+  assert.ok(cuboid.steps.some(step=>step.includes('S = 2(2·3 + 2·4 + 3·4) = 52')));
 });

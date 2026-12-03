@@ -41,20 +41,29 @@ const fail=(code,message)=>{throw new GeometrySolveError(code,message);};
 const positive=(v,name)=>{if(!Number.isFinite(v)||v<=0)fail('invalid-data',name+' должно быть конечным положительным числом');return v;};
 const root=(v,n)=>{positive(v,'Подкоренное выражение');return Math.pow(v,1/n);};
 const unitInfo=unit=>{const info=LENGTH_UNITS[unit||'unit'];if(!info)fail('invalid-data','Неизвестная единица измерения. Выберите мм, см, м или единицы модели.');return info;};
-const near=(a,b)=>Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(a),Math.abs(b));
+const near=(a,b)=>Math.abs(a-b)<=1e-8*Math.max(Number.MIN_VALUE,Math.abs(a),Math.abs(b));
 const unitFor=(quantity,unit)=>{const u=unitInfo(unit);return quantity==='volume'?u.volume:(QUANTITY_DIMENSIONS[quantity]||'').includes('²')?u.area:u.length;};
 const quantityValue=(model,quantity)=>{
   if(quantity==='diagonal'&&Number.isFinite(model.properties.spaceDiagonal))return model.properties.spaceDiagonal;
   if(quantity==='spaceDiagonal'&&Number.isFinite(model.properties.diagonal))return model.properties.diagonal;
   return model.properties[quantity];
 };
-const validKnown=(known)=>{
+const validKnown=(type,known)=>{
   if(!known||typeof known!=='object'||Array.isArray(known))fail('invalid-data','Известные параметры должны быть объектом.');
+  const catalogEntry=SOLID_CATALOG.find(item=>item.id===type);
+  if(!catalogEntry)fail('unsupported','Выбранный тип геометрического тела не поддерживается.');
+  const allowed=new Set(catalogEntry.fields);
+  if(['prism','prism-triangle','prism-square','prism-hexagon','pyramid','pyramid-triangle','pyramid-square'].includes(type))allowed.add('baseArea');
+  const normalized={};
   for(const [key,value] of Object.entries(known)){
     if(value==null||value==='')continue;
-    if(key==='n'){if(!Number.isInteger(Number(value))||Number(value)<3)fail('invalid-data','Число сторон n должно быть целым числом не меньше 3.');}
-    else if(!Number.isFinite(Number(value))||Number(value)<=0)fail('invalid-data','Параметр '+key+' должен быть конечным положительным числом.');
+    if(!allowed.has(key))fail('invalid-data','Параметр '+key+' не относится к выбранному телу.');
+    const numeric=Number(value);
+    if(!Number.isFinite(numeric)||numeric<=0)fail('invalid-data','Параметр '+key+' должен быть конечным положительным числом.');
+    if(key==='n'&&(!Number.isInteger(numeric)||numeric<3||numeric>64))fail('invalid-data','Число сторон n должно быть целым числом от 3 до 64.');
+    normalized[key]=numeric;
   }
+  return normalized;
 };
 const formatNumber=value=>Number(value.toPrecision(10)).toString();
 const solved=(parameter,value,formula,known,substitution,unit)=>{
@@ -93,13 +102,29 @@ export function solveSolidTask(type,parameters,quantity='volume',options={}) {
   const formula=FORMULA_REGISTRY[type]?.[quantity]||FORMULA_REGISTRY[type]?.[quantity==='diagonal'?'spaceDiagonal':quantity]||('Величина: '+quantity);
   const u=unitInfo(options.unit);const substitutions=Object.entries(parameters||{}).filter(([,v])=>v!==undefined&&v!==null&&typeof v!=='object').map(([k,v])=>k+' = '+v+(k==='n'?'':k==='baseArea'?' '+u.area:' '+u.length));
   const resultUnit=unitFor(quantity,options.unit);
-  return {status:'solved',type,quantity,value,dimension:QUANTITY_DIMENSIONS[quantity]||'—',unit:resultUnit,formula,known:substitutions,
-    steps:[
-      'Проверяем исходные параметры: '+(substitutions.join('; ')||'параметры модели')+'.',
-      'Выбираем формулу: '+formula+'.',
-      'Подставляем значения из текущей модели.',
-      'Вычисляем результат: '+formatNumber(value)+' '+resultUnit+'.'
-    ],model};
+  const inputSummary=substitutions.join('; ')||'параметры модели';
+  const p=parameters||{},props=model.properties||{};
+  let substitution=null;
+  if(type==='cube'&&quantity==='volume')substitution='V = '+p.a+'³ = '+formatNumber(value);
+  else if(type==='cube'&&quantity==='surface')substitution='S = 6 · '+p.a+'² = '+formatNumber(value);
+  else if(type==='cuboid'&&quantity==='volume')substitution='V = '+p.a+' · '+p.b+' · '+p.c+' = '+formatNumber(value);
+  else if(type==='cuboid'&&quantity==='surface')substitution='S = 2('+p.a+'·'+p.b+' + '+p.a+'·'+p.c+' + '+p.b+'·'+p.c+') = '+formatNumber(value);
+  else if(type==='cuboid'&&['diagonal','spaceDiagonal'].includes(quantity))substitution='d = √('+p.a+'² + '+p.b+'² + '+p.c+'²) = '+formatNumber(value);
+  else if(type==='cylinder'&&quantity==='volume')substitution='V = π · '+p.r+'² · '+props.height+' = '+formatNumber(value);
+  else if(type==='cylinder'&&quantity==='lateral')substitution='Sбок = 2π · '+p.r+' · '+props.height+' = '+formatNumber(value);
+  else if(type==='cylinder'&&quantity==='surface')substitution='S = 2π · '+p.r+' · ('+p.r+' + '+props.height+') = '+formatNumber(value);
+  else if(type==='cone'&&quantity==='volume')substitution='V = π · '+p.r+'² · '+props.height+' / 3 = '+formatNumber(value);
+  else if(type==='sphere'&&quantity==='volume')substitution='V = 4π · '+p.r+'³ / 3 = '+formatNumber(value);
+  else if(type==='sphere'&&quantity==='surface')substitution='S = 4π · '+p.r+'² = '+formatNumber(value);
+  else if(['prism','prism-triangle','prism-square','prism-hexagon'].includes(type)&&quantity==='volume')substitution='V = Sосн · h = '+formatNumber(props.baseArea)+' · '+props.height+' = '+formatNumber(value);
+  else if(['pyramid','pyramid-triangle','pyramid-square'].includes(type)&&quantity==='volume')substitution='V = Sосн · h / 3 = '+formatNumber(props.baseArea)+' · '+props.height+' / 3 = '+formatNumber(value);
+  const steps=[
+    'Исходные данные: '+inputSummary+'.',
+    'Формула: '+formula+'.',
+    substitution?'Подстановка: '+substitution+'.':'Параметры переданы в геометрический движок; значение получено из свойств построенной модели.',
+    'Ответ: '+formatNumber(value)+' '+resultUnit+'.'
+  ];
+  return {status:'solved',type,quantity,value,dimension:QUANTITY_DIMENSIONS[quantity]||'—',unit:resultUnit,formula,known:substitutions,steps,model};
 }
 
 /** Reverse-solve one supported parameter from a known geometric quantity. All lengths use the same selected unit. */
@@ -107,8 +132,7 @@ export function solveMissingSolidParameter(type,quantity,target,known={},options
   unitInfo(options.unit);
   if(!FORMULA_REGISTRY[type]?.[quantity])fail('unsupported','Обратное вычисление величины «'+quantity+'» для выбранного тела не поддерживается.');
   positive(target,'Заданное значение величины');
-  validKnown(known);
-  const p={...known};
+  const p=validKnown(type,known);
   const missing=(key,formula,expression,substitution)=>{
     if(p[key]!=null&&p[key]!=='')fail('contradictory-data','Параметр '+key+' уже указан среди известных данных; выберите другой неизвестный параметр.');
     let value;
