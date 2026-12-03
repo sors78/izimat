@@ -74,8 +74,8 @@ export function intersectCylinder(cylinder,plane,tolerance=1e-8,samples=180) {
   }
   if(points.length<3)return {kind:'partial',vertices:points,exact:false};
   if(points.length<samples*.98)return {kind:'partial',vertices:points,exact:false,reason:'Плоскость пересекает боковую поверхность и одно из оснований'};
-  const area=polygonArea(points),length=perimeter(points);
-  return {kind:'curve',vertices:points,area,perimeter:length,exact:false};
+  const area=polygonArea(points),perimeterValue=perimeter(points);
+  return {kind:'curve',vertices:points,area,perimeter:perimeterValue,exact:false};
 }
 export function intersectCone(cone,plane,tolerance=1e-8,samples=240) {
   const r=cone.parameters?.r??cone.radius,h=cone.parameters?.h??cone.height,top=cone.parameters?.topRadius??0;
