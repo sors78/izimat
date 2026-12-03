@@ -1,3 +1,4 @@
+import earcut from 'earcut';
 /* IZIMAT 3.0 PRO — geometric sections. */
 import { add3, sub3, scale3, dot3, cross3, norm3, normalize3, signedDistanceToPlane } from './spatial-engine.js';
 import { planeLocalBasis } from './plane-engine.js';
@@ -25,6 +26,16 @@ export function intersectPolyhedron(polyhedron,plane,tolerance=1e-8) {
   if(clean.length<3)return {kind:clean.length?'degenerate':'empty',vertices:clean,edges:[],area:0,perimeter:clean.length===2?norm3(sub3(clean[0],clean[1])):0};
   const ordered=orderOnPlane(clean,plane),edges=ordered.map((p,i)=>[p,ordered[(i+1)%ordered.length]]);
   return {kind:'polygon',vertices:ordered,edges,area:polygonArea(ordered),perimeter:perimeter(ordered)};
+}
+export function triangulateSection(section,plane) {
+  if(!section||!Array.isArray(section.vertices)||section.vertices.length<3) return {vertices:[],triangles:[]};
+  const basis=planeLocalBasis(plane),center=scale3(section.vertices.reduce((s,p)=>add3(s,p),{x:0,y:0,z:0}),1/section.vertices.length);
+  const flat=[];
+  for(const p of section.vertices){const d=sub3(p,center);flat.push(dot3(d,basis.u),dot3(d,basis.v));}
+  const indices=earcut(flat);
+  const triangles=[];
+  for(let i=0;i<indices.length;i+=3)triangles.push([indices[i],indices[i+1],indices[i+2]]);
+  return {vertices:section.vertices.map(p=>({...p})),triangles,coordinates:flat};
 }
 export function intersectSphere(sphere,plane,tolerance=1e-9) {
   const center=sphere.center||{x:0,y:0,z:0},radius=sphere.parameters?.r??sphere.radius;
