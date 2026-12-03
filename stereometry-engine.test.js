@@ -79,3 +79,26 @@ test('regular pyramid formula contracts remain finite for short and tall pyramid
     near(model.properties.volume,4*h/3);
   }
 });
+
+
+test('oblique cylinder insphere accounts for the slanted side wall and has no circumsphere metric',()=>{
+  const r=2,shift={x:3,y:0,z:4},axisLength=5;
+  const model=createSolid('oblique-cylinder',{r,h:4,shift});
+  near(model.properties.inradius,Math.min(2,2*4/5));
+  assert.equal(Object.hasOwn(model.properties,'circumradius'),false);
+  const right=createSolid('cylinder',{r,h:4});
+  near(right.properties.inradius,2);
+  near(right.properties.circumradius,Math.sqrt(8));
+});
+
+test('custom prism and pyramid validation scales with model dimensions',()=>{
+  for(const side of [1e-6,1,1e6]){
+    const base=[{x:0,y:0,z:0},{x:side,y:0,z:0},{x:side,y:side,z:0},{x:0,y:side,z:0}];
+    const prism=createCustomPrism(base,{x:0,y:0,z:side});
+    const pyramid=createCustomPyramid(base,{x:side/2,y:side/2,z:side});
+    const expectedPrism=side**3,expectedPyramid=side**3/3;
+    assert.ok(Math.abs(prism.properties.volume/expectedPrism-1)<1e-8);
+    assert.ok(Math.abs(pyramid.properties.volume/expectedPyramid-1)<1e-8);
+  }
+  assert.throws(()=>createCustomPrism([{x:0,y:0,z:0},{x:1,y:0,z:0},{x:2,y:0,z:0}],{x:0,y:0,z:1}),/non-zero area/);
+});
