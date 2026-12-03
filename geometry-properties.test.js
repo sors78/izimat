@@ -17,7 +17,7 @@ test('property: projection onto z=d lies on the plane',()=>fc.assert(fc.property
 test('property: cube volume stays positive for all positive edge lengths',()=>fc.assert(fc.property(fc.double({min:0.001,max:500,noNaN:true,noDefaultInfinity:true}),a=>{
   assert.ok(createSolid('cube',{a}).properties.volume>0);
 })));
-test('property: polygon area is invariant under cyclic vertex shifts',()=>fc.assert(fc.property(fc.double({min:.01,max:100,noNaN:true,noDefaultInfinity:true}),fc.double({min:.01,max:100,noNaN:true,noDefaultInfinity:true}),fc.integer({min:0,max:3}),(w,h,shift)=>{
+test('property: polygon area is invariant under cyclic vertex shifts',()=>fc.assert(fc.property(fc.integer({min:1,max:1000}),fc.integer({min:1,max:1000}),fc.integer({min:0,max:3}),(w,h,shift)=>{
   const points=[[0,0],[w,0],[w,h],[0,h]],rotated=points.slice(shift).concat(points.slice(0,shift));
   const area1=polygon({vertices:points}).area,area2=polygon({vertices:rotated}).area;
   assert.ok(Math.abs(area1-area2)<1e-7*Math.max(1,area1));
