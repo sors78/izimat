@@ -165,7 +165,7 @@
         <div class="geometry-layout">
           <div class="panel geometry-controls">
             <div class="geometry-tabs" role="tablist" aria-label="Инструменты геометрии">
-              <button class="geometry-tab active" data-geo-mode="shapes">Фигуры</button><button class="geometry-tab" data-geo-mode="functions">Графики</button><button class="geometry-tab" data-geo-mode="points">Координаты</button>
+              <button class="geometry-tab active" data-geo-mode="shapes">Фигуры</button><button class="geometry-tab" data-geo-mode="functions">Графики</button><button class="geometry-tab" data-geo-mode="points">Координаты</button><button class="geometry-tab" data-geo-mode="solver">Решение задач</button>
             </div>
             <div class="geo-mode-panel active" data-geo-panel="shapes">
               <label class="field-label" for="geo-shape">Фигура</label><select id="geo-shape" class="solver-input"><option value="triangle">Треугольник</option><option value="rectangle">Прямоугольник</option><option value="square">Квадрат</option><option value="circle">Окружность</option><option value="trapezoid">Трапеция</option><option value="parallelogram">Параллелограмм</option><option value="regular">Правильный многоугольник</option></select>
@@ -182,6 +182,13 @@
               <p class="field-hint">Добавляйте точки на координатную плоскость и измеряйте расстояние между ними.</p>
               <div class="geo-range-row"><label>X <input id="geo-point-x" type="number" value="2" step="0.5"></label><label>Y <input id="geo-point-y" type="number" value="3" step="0.5"></label></div>
               <button class="primary-btn" id="geo-add-point">Добавить точку</button><button class="secondary-btn" id="geo-clear-points">Очистить точки</button><div id="geo-point-list" class="geo-point-list"></div><div id="geo-distance" class="geo-metrics"></div>
+            </div>
+            <div class="geo-mode-panel" data-geo-panel="solver" hidden>
+              <p class="field-hint">Выберите фигуру, что известно и что нужно найти. Решатель покажет формулу, подстановку и ответ.</p>
+              <label class="field-label" for="geo-problem-shape">Фигура</label><select id="geo-problem-shape" class="solver-input"><option value="right-triangle">Прямоугольный треугольник</option><option value="triangle">Треугольник (три стороны)</option><option value="rectangle">Прямоугольник</option><option value="square">Квадрат</option><option value="circle">Круг / окружность</option></select>
+              <label class="field-label" for="geo-problem-find">Что найти</label><select id="geo-problem-find" class="solver-input"></select>
+              <div class="geo-params" id="geo-problem-inputs"></div>
+              <button class="primary-btn" id="geo-problem-solve">Решить задачу →</button><div class="geo-solution" id="geo-problem-result" aria-live="polite"></div>
             </div>
           </div>
           <div class="panel geometry-stage"><div class="geometry-stage-head"><div><span class="eyebrow">ИНТЕРАКТИВНАЯ ПЛОСКОСТЬ</span><h2 id="geo-stage-title">Построение фигуры</h2></div><button class="clear-link" id="geo-reset">Сбросить</button></div><div class="geo-canvas-wrap"><svg id="geo-svg" viewBox="0 0 640 440" role="img" aria-label="Геометрическое построение"><g id="geo-grid"></g><g id="geo-drawing"></g></svg></div><p class="field-hint" id="geo-caption">Изменяйте параметры — построение и измерения обновляются автоматически.</p></div>
@@ -207,7 +214,7 @@
       <button class="nav-tab" data-view="settings"><span class="nav-icon">⚙</span><span>Настройки</span></button>
     </nav>
 
-    <footer class="app-footer"><span>ORANGE MATH <b>v1.7.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
+    <footer class="app-footer"><span>ORANGE MATH <b>v1.8.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
