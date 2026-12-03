@@ -2,7 +2,7 @@ import { calculate, solveEquation, solveLinearSystem, formatNumber } from './mat
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const state = { angleMode: 'rad', result: null, history: loadHistory(), template: null, activeSlot: null };
+const state = { angleMode: 'rad', result: null, history: loadHistory(), template: null, activeSlot: null, fnLayout: localStorage.getItem('orange-math-fn-layout') || 'between', theme: localStorage.getItem('orange-math-theme') || 'dark', solverTarget: 'equation-input' };
 const HISTORY_KEY = 'orange-math-history-v1';
 let toastTimer;
 
@@ -27,6 +27,7 @@ function setView(name) {
   const hash = name === 'calc' ? '#calc' : `#${name}`;
   if (location.hash !== hash) history.replaceState(null, '', hash);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (name === 'settings') renderSettings();
 }
 function insertAtCursor(text) {
   const input = $('#expression');
@@ -210,6 +211,38 @@ function solveSystemCurrent() {
   catch(err) { $('#system-error').textContent=err instanceof Error?err.message:'Не удалось решить систему';setTag($('#system-kind'),'ОШИБКА','warn'); }
 }
 
+// Settings and reusable solver keyboards
+function applyPreferences(){
+  document.body.dataset.theme=state.theme;
+  document.querySelector('.app-shell').classList.toggle('fn-layout-side',state.fnLayout==='side');
+  document.querySelector('.app-shell').classList.toggle('fn-layout-between',state.fnLayout==='between');
+  const meta=document.querySelector('meta[name="theme-color"]'); if(meta)meta.content=state.theme==='light'?'#f3f5f8':'#101114';
+}
+function renderSettings(){
+  $$('[data-theme-choice]').forEach(b=>b.classList.toggle('selected',b.dataset.themeChoice===state.theme));
+  $$('[name="fn-layout"]').forEach(r=>r.checked=r.value===state.fnLayout);
+}
+$$('[data-theme-choice]').forEach(b=>b.addEventListener('click',()=>{state.theme=b.dataset.themeChoice;localStorage.setItem('orange-math-theme',state.theme);applyPreferences();renderSettings();}));
+$$('[name="fn-layout"]').forEach(r=>r.addEventListener('change',()=>{state.fnLayout=r.value;localStorage.setItem('orange-math-fn-layout',state.fnLayout);applyPreferences();}));
+$('#settings-btn').addEventListener('click',()=>setView('settings'));
+const solverKeys=['7','8','9','(',')','⌫','4','5','6','x','y','÷','1','2','3','+','−','×','0','.','=','^','√','AC','π','log(','ln(','sin(','cos(',';'];
+function renderSolverKeypads(){
+  $$('.solver-keypad').forEach(host=>{host.replaceChildren();const targets=host.dataset.target.split(',');
+    solverKeys.forEach(key=>{const b=document.createElement('button');b.type='button';b.textContent=key;if(['⌫','AC','=','√','log(','ln(','sin(','cos('].includes(key))b.classList.add('action');b.addEventListener('click',()=>{
+      let target=targets.length===1?targets[0]:state.solverTarget;
+      if(!targets.includes(target))target=targets[0];
+      const input=$('#'+target);if(!input)return;input.focus();
+      if(key==='='){target==='equation-input'?solveEquationCurrent():solveSystemCurrent();return;}
+      if(key==='AC'){input.value='';return;}
+      const start=input.selectionStart??input.value.length,end=input.selectionEnd??input.value.length;
+      if(key==='⌫'){if(start!==end)input.setRangeText('',start,end,'end');else if(start>0)input.setRangeText('',start-1,start,'end');}
+      else {const val=key==='√'?'sqrt(':key==='÷'?'/':key==='×'?'*':key==='−'?'-':key;input.setRangeText(val,start,end,'end');}
+    });host.append(b);});
+  });
+}
+$$(['#system-equation-1','#system-equation-2'].join(',')).forEach(input=>input.addEventListener('focus',()=>{state.solverTarget=input.id;}));
+renderSolverKeypads();applyPreferences();
+
 // Main navigation
 $$('.nav-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
 // Angle selection
@@ -275,4 +308,5 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 renderHistory();
 try { calculateCurrent(); } catch {}
 const initialView=location.hash.replace('#','');
-if(['equations','systems','reference'].includes(initialView))setView(initialView);
+if(['equations','systems','reference','settings'].includes(initialView))setView(initialView);
+renderSettings();

@@ -34,6 +34,7 @@
           <button class="angle-btn active" data-angle="rad" aria-pressed="true">RAD</button>
           <button class="angle-btn" data-angle="deg" aria-pressed="false">DEG</button>
         </div>
+        <button class="icon-btn" id="settings-btn" aria-label="Настройки" title="Настройки">⚙</button>
         <button class="icon-btn" id="about-btn" aria-label="О приложении" title="О приложении">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
         </button>
@@ -100,7 +101,7 @@
           <div class="panel solver-input-panel">
             <label class="field-label" for="equation-input">Введите уравнение</label>
             <input id="equation-input" class="solver-input" type="text" value="x^2 - 5x + 6 = 0" spellcheck="false" autocomplete="off" autocapitalize="off">
-            <p class="field-hint">Используйте знак =. Умножение можно писать как 2x или 2*x.</p>
+            <p class="field-hint">Используйте знак =. Умножение можно писать как 2x или 2*x.</p><div class="solver-keypad" data-target="equation-input"></div>
             <div class="example-row"><button data-equation="2x + 5 = 13">Линейное</button><button data-equation="x^2 - 5x + 6 = 0">Квадратное</button><button data-equation="2^(x + 1) = 16">Показательное</button><button data-equation="log_2(x) = 3">Логарифмическое</button></div>
             <button id="solve-equation" class="primary-btn">Решить уравнение <span>→</span></button>
             <p id="equation-error" class="inline-error" role="status"></p>
@@ -120,7 +121,7 @@
           <div class="panel system-input-panel">
             <div class="panel-heading"><div><span class="eyebrow">СИСТЕМА 2 × 2</span><h2>Введите уравнения</h2></div><span class="system-brace">⎧<br>⎩</span></div>
             <div class="system-fields"><label><span>Первое уравнение</span><input id="system-equation-1" class="solver-input" value="2x + y = 7" spellcheck="false"></label><label><span>Второе уравнение</span><input id="system-equation-2" class="solver-input" value="x - y = 2" spellcheck="false"></label></div>
-            <p class="field-hint">Поддерживаются линейные системы с двумя неизвестными.</p>
+            <p class="field-hint">Поддерживаются линейные системы с двумя неизвестными.</p><div class="solver-keypad" data-target="system-equation-1,system-equation-2"></div>
             <div class="example-row"><button data-system-a="2x + y = 7" data-system-b="x - y = 2">Пример 1</button><button data-system-a="3x + 2y = 12" data-system-b="x - 2y = -1">Пример 2</button></div>
             <button id="solve-system" class="primary-btn">Решить систему <span>→</span></button>
             <p id="system-error" class="inline-error" role="status"></p>
@@ -144,7 +145,28 @@
           <article class="panel formula-card"><span class="formula-category">ПОСЛЕДОВАТЕЛЬНОСТИ</span><h2>Прогрессии</h2><div class="formula">aₙ = a₁ + (n − 1)d</div><div class="formula">Sₙ = (a₁ + aₙ)n / 2</div><div class="formula">bₙ = b₁ · qⁿ⁻¹</div><div class="formula">Sₙ = b₁(qⁿ − 1) / (q − 1)</div></article>
           <article class="panel formula-card"><span class="formula-category">ФУНКЦИИ</span><h2>Базовые графики</h2><div class="formula">y = kx + b — линейная</div><div class="formula">y = ax² + bx + c — квадратичная</div><div class="formula">y = aˣ — показательная</div><div class="formula">y = logₐx — логарифмическая</div><p class="formula-note">Построение графиков будет добавлено отдельным модулем.</p></article>
           <article class="panel formula-card"><span class="formula-category">ТРИГОНОМЕТРИЯ</span><h2>Основные тождества</h2><div class="formula">sin²x + cos²x = 1</div><div class="formula">tg x = sin x / cos x</div><div class="formula">1 + tg²x = 1 / cos²x</div><div class="formula">sin(2x) = 2 sin x cos x</div></article>
+          <article class="panel formula-card"><span class="formula-category">КВАДРАТНЫЕ УРАВНЕНИЯ</span><h2>Теорема Виета</h2><div class="formula">x₁ + x₂ = −b/a</div><div class="formula">x₁ · x₂ = c/a</div><div class="formula">x² + px + q = 0: x₁+x₂=−p; x₁x₂=q</div></article>
+          <article class="panel formula-card"><span class="formula-category">ДРОБИ И ПРОПОРЦИИ</span><h2>Действия с дробями</h2><div class="formula">a/b ± c/d = (ad ± bc)/bd</div><div class="formula">(a/b)·(c/d)=ac/bd</div><div class="formula">(a/b):(c/d)=ad/bc</div><div class="formula">a/b = c/d ⇔ ad = bc</div></article>
+          <article class="panel formula-card"><span class="formula-category">МОДУЛЬ</span><h2>Свойства модуля</h2><div class="formula">|a| = a, если a ≥ 0</div><div class="formula">|a| = −a, если a &lt; 0</div><div class="formula">|ab| = |a|·|b|</div><div class="formula">|a/b| = |a|/|b|, b ≠ 0</div><div class="formula">|x| = a ⇔ x = ±a, a ≥ 0</div></article>
+          <article class="panel formula-card"><span class="formula-category">НЕРАВЕНСТВА</span><h2>Правила преобразования</h2><div class="formula">a &lt; b ⇒ a+c &lt; b+c</div><div class="formula">a &lt; b, c &gt; 0 ⇒ ac &lt; bc</div><div class="formula">a &lt; b, c &lt; 0 ⇒ ac &gt; bc</div><div class="formula">При умножении на отрицательное знак меняется</div></article>
+          <article class="panel formula-card"><span class="formula-category">АРИФМЕТИЧЕСКАЯ ПРОГРЕССИЯ</span><h2>Формулы</h2><div class="formula">aₙ = a₁ + (n−1)d</div><div class="formula">Sₙ = (a₁+aₙ)n/2</div><div class="formula">Sₙ = (2a₁+(n−1)d)n/2</div></article>
+          <article class="panel formula-card"><span class="formula-category">ГЕОМЕТРИЧЕСКАЯ ПРОГРЕССИЯ</span><h2>Формулы</h2><div class="formula">bₙ = b₁qⁿ⁻¹</div><div class="formula">Sₙ = b₁(qⁿ−1)/(q−1), q ≠ 1</div><div class="formula">S∞ = b₁/(1−q), |q| &lt; 1</div></article>
+          <article class="panel formula-card"><span class="formula-category">ТРИГОНОМЕТРИЯ</span><h2>Формулы приведения и суммы</h2><div class="formula">sin(α±β)=sinαcosβ±cosαsinβ</div><div class="formula">cos(α±β)=cosαcosβ∓sinαsinβ</div><div class="formula">sin 2α = 2sinαcosα</div><div class="formula">cos 2α = cos²α−sin²α</div><div class="formula">tg(α±β)=(tgα±tgβ)/(1∓tgαtgβ)</div></article>
+          <article class="panel formula-card"><span class="formula-category">ГЕОМЕТРИЯ · ПЛОЩАДИ</span><h2>Основные фигуры</h2><div class="formula">Sпрямоуг. = ab</div><div class="formula">Sквадрата = a²</div><div class="formula">Sтреуг. = ah/2</div><div class="formula">Sпараллелограмма = ah</div><div class="formula">Sтрапеции = (a+b)h/2</div><div class="formula">Sкруга = πr²; C = 2πr</div></article>
+          <article class="panel formula-card"><span class="formula-category">ГЕОМЕТРИЯ · ОБЪЁМЫ</span><h2>Пространственные тела</h2><div class="formula">Vпрямоуг. параллелепипеда = abc</div><div class="formula">Vкуба = a³</div><div class="formula">Vпризмы = Sосн·h</div><div class="formula">Vцилиндра = πr²h</div><div class="formula">Vконуса = πr²h/3</div><div class="formula">Vшара = 4πr³/3</div></article>
+          <article class="panel formula-card"><span class="formula-category">КООРДИНАТЫ</span><h2>Аналитическая геометрия</h2><div class="formula">d = √((x₂−x₁)²+(y₂−y₁)²)</div><div class="formula">M = ((x₁+x₂)/2; (y₁+y₂)/2)</div><div class="formula">k = (y₂−y₁)/(x₂−x₁)</div></article>
+          <article class="panel formula-card"><span class="formula-category">ВЕРОЯТНОСТЬ И КОМБИНАТОРИКА</span><h2>Основные формулы</h2><div class="formula">P(A)=m/n</div><div class="formula">n! = 1·2·…·n</div><div class="formula">Aₙᵏ = n!/(n−k)!</div><div class="formula">Cₙᵏ = n!/(k!(n−k)!)</div></article>
+          <article class="panel formula-card"><span class="formula-category">ПОКАЗАТЕЛЬНЫЕ ФУНКЦИИ</span><h2>Свойства</h2><div class="formula">aˣ·aʸ = aˣ⁺ʸ</div><div class="formula">aˣ/aʸ = aˣ⁻ʸ</div><div class="formula">(aˣ)ʸ = aˣʸ</div><div class="formula">a⁰=1; a⁻ⁿ=1/aⁿ</div><p class="formula-note">Основание: a &gt; 0, a ≠ 1.</p></article>
+          <article class="panel formula-card"><span class="formula-category">КВАДРАТНЫЕ ФУНКЦИИ</span><h2>Парабола</h2><div class="formula">xверш. = −b/(2a)</div><div class="formula">yверш. = −D/(4a)</div><div class="formula">Ось симметрии: x = −b/(2a)</div><div class="formula">D = b²−4ac</div></article>
         </div>
+      </section>
+      <section class="view" id="view-settings" aria-labelledby="settings-title">
+        <div class="section-heading"><div><p class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</p><h1 id="settings-title">Настройки</h1></div></div>
+        <div class="settings-grid">
+          <section class="panel settings-card"><span class="eyebrow">ОФОРМЛЕНИЕ</span><h2>Тема приложения</h2><div class="choice-row"><button class="setting-choice" data-theme-choice="dark"><span class="theme-preview dark-preview"></span><b>Тёмная</b><small>Чёрный · серый · оранжевый</small></button><button class="setting-choice" data-theme-choice="light"><span class="theme-preview light-preview"></span><b>Светлая</b><small>Белый · серый · синий</small></button></div></section>
+          <section class="panel settings-card"><span class="eyebrow">РАСПОЛОЖЕНИЕ ФУНКЦИЙ</span><h2>Панель Fn</h2><label class="radio-setting"><input type="radio" name="fn-layout" value="side"><span><b>Справа, вертикально</b><small>Панель функций вдоль правого края экрана</small></span></label><label class="radio-setting"><input type="radio" name="fn-layout" value="between"><span><b>Между выражением и клавиатурой</b><small>Отдельная динамическая плитка, клавиатура остаётся видимой</small></span></label></section>
+        </div>
+        <p class="settings-note">Настройки сохраняются на этом устройстве и применяются ко всем разделам приложения.</p>
       </section>
     </main>
 
@@ -153,9 +175,10 @@
       <button class="nav-tab" data-view="equations"><span class="nav-icon">x²</span><span>Уравнения</span></button>
       <button class="nav-tab" data-view="systems"><span class="nav-icon">⎧</span><span>Системы</span></button>
       <button class="nav-tab" data-view="reference"><span class="nav-icon">▤</span><span>Формулы</span></button>
+      <button class="nav-tab" data-view="settings"><span class="nav-icon">⚙</span><span>Настройки</span></button>
     </nav>
 
-    <footer class="app-footer"><span>ORANGE MATH <b>v1.5.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
+    <footer class="app-footer"><span>ORANGE MATH <b>v1.6.0</b></span><span>Сделано для изучения математики</span><span class="offline-status"><i></i>Работает без интернета</span></footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -163,7 +186,7 @@
     <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="about-title">
       <button id="close-about" class="modal-close" aria-label="Закрыть">×</button>
       <div class="brand-mark large"><span></span><span></span><span></span></div>
-      <p class="eyebrow">ВЕРСИЯ 1.5.0</p><h2 id="about-title">Orange Math</h2>
+      <p class="eyebrow">ВЕРСИЯ 1.6.0</p><h2 id="about-title">Orange Math</h2>
       <p>Школьный математический калькулятор для iPhone и iPad. Вычисления и решение задач выполняются прямо на устройстве. После первой загрузки приложение доступно офлайн.</p>
       <div class="about-list"><span>✓ Без регистрации</span><span>✓ Без внешних библиотек</span><span>✓ История хранится на устройстве</span><span>✓ Поддержка iOS и iPadOS</span></div>
       <p class="about-note">Это учебный инструмент. Численные корни нелинейных уравнений являются приближёнными и требуют проверки.</p>

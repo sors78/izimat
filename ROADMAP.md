@@ -34,3 +34,10 @@
 - History moves beneath the keypad and uses a compact horizontal list.
 - Fn panel overlays the keypad area rather than displacing the main layout.
 - Service worker cache version bumped to v1.5.0.
+
+
+## v1.6.0
+- Настройки: светлая и тёмная темы, сохранение выбора.
+- Два варианта расположения панели Fn: боковая и между дисплеем и клавиатурой.
+- Экранные математические клавиатуры для ввода уравнений и систем.
+- Расширен справочник школьных формул: алгебра, прогрессии, тригонометрия, геометрия, вероятность.
