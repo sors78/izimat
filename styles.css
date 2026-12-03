@@ -792,6 +792,10 @@ body[data-theme="light"] .app-shell,body[data-theme="light"]{background:var(--bg
 
 
 /* izimat 2.0.1: shared contextual keyboards and horizontal expression scrolling */
+.solver-keypad { display:block; width:100%; }
+.solver-keyboard { width:100%; }
+.solver-keypad .solver-fn-toggle { min-height:30px; border:1px solid var(--line); background:var(--panel-3); }
+
 .expression-input {
   display:block;
   width:100%;
