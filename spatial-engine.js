@@ -141,3 +141,139 @@ export function transformPoint3(p,matrix) {
   vec3.transformMat4(out,input,matrix);
   return {x:out[0],y:out[1],z:out[2]};
 }
+
+
+/* Additional robust spatial predicates and relation helpers (3.0 foundation). */
+export function vectorsParallel3(a, b, tolerance = DEFAULT_TOLERANCE) {
+  const na = norm3(a), nb = norm3(b);
+  if (na <= tolerance || nb <= tolerance) return false;
+  return norm3(cross3(a, b)) <= tolerance * na * nb;
+}
+export function vectorsPerpendicular3(a, b, tolerance = DEFAULT_TOLERANCE) {
+  const na = norm3(a), nb = norm3(b);
+  if (na <= tolerance || nb <= tolerance) return false;
+  return Math.abs(dot3(a, b)) <= tolerance * na * nb;
+}
+export function areCollinear3(a, b, c, tolerance = DEFAULT_TOLERANCE) {
+  const ab = sub3(point(b, 'B'), point(a, 'A'));
+  const ac = sub3(point(c, 'C'), point(a, 'A'));
+  const scale = norm3(ab) * norm3(ac);
+  if (scale <= tolerance * tolerance) return true;
+  return norm3(cross3(ab, ac)) <= tolerance * scale;
+}
+export function areCoplanar3(a, b, c, d, tolerance = DEFAULT_TOLERANCE) {
+  const ab = sub3(point(b, 'B'), point(a, 'A'));
+  const ac = sub3(point(c, 'C'), point(a, 'A'));
+  const ad = sub3(point(d, 'D'), point(a, 'A'));
+  const scale = norm3(ab) * norm3(ac) * norm3(ad);
+  if (scale <= tolerance * tolerance * tolerance) return true;
+  return Math.abs(dot3(ab, cross3(ac, ad))) <= tolerance * scale;
+}
+export function orientedVolume6(u, v, w) { return dot3(u, cross3(v, w)); }
+export function signedTetrahedronVolume(a, b, c, d) { return orientation3D(a, b, c, d) / 6; }
+export function pointOnLine3(p, line, tolerance = DEFAULT_TOLERANCE) {
+  p = point(p, 'point');
+  const direction = vector(line?.direction, 'line.direction');
+  const origin = point(line?.point, 'line.point');
+  const length = norm3(direction);
+  if (length <= tolerance) throw new RangeError('Line direction cannot be zero');
+  const distance = norm3(cross3(sub3(p, origin), direction)) / length;
+  return distance <= tolerance * Math.max(1, distance3(p, origin));
+}
+export function pointOnPlane3(p, plane, tolerance = DEFAULT_TOLERANCE) {
+  p = point(p, 'point');
+  if (!plane?.normal || !Number.isFinite(plane.D)) throw new TypeError('Invalid plane');
+  const n = vector(plane.normal, 'plane.normal');
+  const length = norm3(n);
+  if (length <= tolerance) throw new RangeError('Plane normal cannot be zero');
+  const signed = (dot3(n, p) + plane.D) / length;
+  return Math.abs(signed) <= tolerance * Math.max(1, norm3(p), Math.abs(plane.D) / length);
+}
+export function angleBetweenLines3(first, second, tolerance = DEFAULT_TOLERANCE) {
+  const a = vector(first?.direction, 'first.direction');
+  const b = vector(second?.direction, 'second.direction');
+  const na = norm3(a), nb = norm3(b);
+  if (na <= tolerance || nb <= tolerance) throw new RangeError('Line directions must be non-zero');
+  const cosine = Math.abs(dot3(a, b)) / (na * nb);
+  return Math.acos(Math.max(-1, Math.min(1, cosine)));
+}
+export function angleBetweenPlanes3(first, second, tolerance = DEFAULT_TOLERANCE) {
+  const a = vector(first?.normal, 'first.normal');
+  const b = vector(second?.normal, 'second.normal');
+  const na = norm3(a), nb = norm3(b);
+  if (na <= tolerance || nb <= tolerance) throw new RangeError('Plane normals must be non-zero');
+  const cosine = Math.abs(dot3(a, b)) / (na * nb);
+  return Math.acos(Math.max(-1, Math.min(1, cosine)));
+}
+export function planesParallel3(first, second, tolerance = DEFAULT_TOLERANCE) {
+  const a = norm3(first.normal), b = norm3(second.normal);
+  if (a <= tolerance || b <= tolerance) throw new RangeError('Plane normals must be non-zero');
+  return norm3(cross3(first.normal, second.normal)) <= tolerance * a * b;
+}
+export function planesPerpendicular3(first, second, tolerance = DEFAULT_TOLERANCE) {
+  return vectorsPerpendicular3(first.normal, second.normal, tolerance);
+}
+export function distanceBetweenLines3(first, second, tolerance = DEFAULT_TOLERANCE) {
+  if (norm3(first?.direction) <= tolerance || norm3(second?.direction) <= tolerance) {
+    throw new RangeError('Line directions must be non-zero');
+  }
+  return lineRelation(first, second, tolerance).distance;
+}
+function matrixRank(input, tolerance) {
+  const a = input.map(row => row.slice());
+  const rows = a.length, cols = a[0]?.length ?? 0;
+  let rank = 0;
+  for (let col = 0; col < cols && rank < rows; col++) {
+    let pivot = rank;
+    for (let row = rank + 1; row < rows; row++) {
+      if (Math.abs(a[row][col]) > Math.abs(a[pivot][col])) pivot = row;
+    }
+    const columnScale = Math.max(1, ...a.map(row => Math.abs(row[col])));
+    if (Math.abs(a[pivot][col]) <= tolerance * columnScale) continue;
+    [a[rank], a[pivot]] = [a[pivot], a[rank]];
+    const divisor = a[rank][col];
+    for (let j = col; j < cols; j++) a[rank][j] /= divisor;
+    for (let row = 0; row < rows; row++) {
+      if (row === rank) continue;
+      const factor = a[row][col];
+      for (let j = col; j < cols; j++) a[row][j] -= factor * a[rank][j];
+    }
+    rank++;
+  }
+  return rank;
+}
+/** Classifies three plane equations: one point, infinitely many points, or no common point. */
+export function solveThreePlaneSystem(first, second, third, tolerance = DEFAULT_TOLERANCE) {
+  if (!Number.isFinite(tolerance) || tolerance <= 0) throw new RangeError('Tolerance must be positive and finite');
+  const rows = [first, second, third].map((plane, index) => {
+    const n = vector(plane?.normal, `plane${index + 1}.normal`);
+    const length = norm3(n);
+    if (length <= tolerance || !Number.isFinite(plane.D)) throw new TypeError('Invalid plane equation');
+    return [n.x / length, n.y / length, n.z / length, -plane.D / length];
+  });
+  const coefficientRank = matrixRank(rows.map(row => row.slice(0, 3)), tolerance);
+  const augmentedRank = matrixRank(rows, tolerance);
+  if (augmentedRank > coefficientRank) return { relation: 'none', dimension: -1 };
+  if (coefficientRank < 3) return { relation: 'multiple', dimension: 3 - coefficientRank };
+  const a = rows.map(row => row.slice());
+  for (let col = 0; col < 3; col++) {
+    let pivot = col;
+    for (let row = col + 1; row < 3; row++) {
+      if (Math.abs(a[row][col]) > Math.abs(a[pivot][col])) pivot = row;
+    }
+    if (Math.abs(a[pivot][col]) <= tolerance) return { relation: 'none', dimension: -1 };
+    [a[col], a[pivot]] = [a[pivot], a[col]];
+    const divisor = a[col][col];
+    for (let j = col; j < 4; j++) a[col][j] /= divisor;
+    for (let row = 0; row < 3; row++) {
+      if (row === col) continue;
+      const factor = a[row][col];
+      for (let j = col; j < 4; j++) a[row][j] -= factor * a[col][j];
+    }
+  }
+  const result = { x: a[0][3], y: a[1][3], z: a[2][3] };
+  return {
+    relation: 'unique', dimension: 0, point: result,
+    residuals: rows.map(([x, y, z, d]) => x * result.x + y * result.y + z * result.z - d)
+  };
+}

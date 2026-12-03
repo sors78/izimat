@@ -1,5 +1,5 @@
 /* IZIMAT 3.0 PRO — plane construction and relations. */
-import { planeFromEquation, planeFromPoints, planeFromPointNormal, planeFromPointDirections, planePlaneIntersection, linePlaneIntersection, distancePointPlane, angleBetween3, dot3, cross3, norm3, normalize3 } from './spatial-engine.js';
+import { planeFromEquation, planeFromPoints, planeFromPointNormal, planeFromPointDirections, planePlaneIntersection, linePlaneIntersection, distancePointPlane, solveThreePlaneSystem, angleBetween3, dot3, cross3, norm3, normalize3 } from './spatial-engine.js';
 export const createPlaneByEquation=(A,B,C,D)=>planeFromEquation(A,B,C,D);
 export const createPlaneByPoints=(A,B,C)=>planeFromPoints(A,B,C);
 export const createPlaneByPointNormal=(point,normal)=>planeFromPointNormal(point,normal);
@@ -23,4 +23,9 @@ export function planeLocalBasis(plane) {
 export function projectToPlaneCoordinates(point,plane) {
   const b=planeLocalBasis(plane),d={x:point.x-b.origin.x,y:point.y-b.origin.y,z:point.z-b.origin.z};
   return {x:d.x*b.u.x+d.y*b.u.y+d.z*b.u.z,y:d.x*b.v.x+d.y*b.v.y+d.z*b.v.z};
+}
+
+/** Full three-plane classification with rank-aware handling of dependent equations. */
+export function solveThreePlanes(first, second, third, tolerance = 1e-9) {
+  return solveThreePlaneSystem(first, second, third, tolerance);
 }
