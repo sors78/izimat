@@ -1,0 +1,142 @@
+/* IZIMAT 3.0 PRO — integrated stereometry workspace. */
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
+import { SOLID_CATALOG, createSolid } from './stereometry-engine.js';
+import { Geometry3DRenderer } from './renderer-3d.js';
+import { createPlaneByEquation } from './plane-engine.js';
+import { intersectPolyhedron, intersectCurvedSolid } from './section-engine.js';
+import { dot3, cross3, norm3, angleBetween3 } from './spatial-engine.js';
+import { saveProject, listProjects, loadProject, exportProject, importProject } from './project-storage.js';
+import { solveSolidTask } from './geometry-solver.js';
+import { ConstructionWorkspace } from './construction-workspace.js';
+
+const defaults={a:2,b:1.5,c:1.25,h:3,r:1.5,topRadius:.7,n:5};
+const labels={a:'Ребро / сторона a',b:'Верхняя сторона b',c:'Высота c',h:'Высота h',r:'Радиус r',topRadius:'Верхний радиус',n:'Число сторон n'};
+const metricLabels={volume:'Объём',surface:'Полная площадь',lateral:'Боковая площадь',baseArea:'Площадь основания',height:'Высота',radius:'Радиус',slantHeight:'Образующая'};
+const number=id=>Number(document.getElementById(id).value);
+const format=n=>Number.isFinite(n)?Number(n.toFixed(6)).toString():'—';
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+const download=(name,blob)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+
+export function mountStereometry(host) {
+  if(!host||host.dataset.mounted==='true')return;
+  host.dataset.mounted='true';
+  host.innerHTML=[
+  '<div class="stereo-workspace">',
+  '<div class="stereo-topline"><div><span class="eyebrow">IZIMAT PRO · 3D GEOMETRY</span><h2>Пространственная геометрия</h2><p>Модель, вычисления и геометрические операции связаны между собой</p></div><div class="stereo-project-actions"><button type="button" class="stereo-btn" id="stereo-save">Сохранить</button><button type="button" class="stereo-btn" id="stereo-export-json">Экспорт проекта</button><button type="button" class="stereo-btn" id="stereo-import-json">Импорт</button><input id="stereo-import-file" type="file" accept="application/json,.json" hidden></div></div>',
+  '<div class="stereo-tabs" role="tablist" aria-label="Инструменты стереометрии"><button type="button" class="active" data-stereo-tab="bodies">Тела</button><button type="button" data-stereo-tab="sections">Сечения</button><button type="button" data-stereo-tab="planes">Плоскости</button><button type="button" data-stereo-tab="vectors">Векторы 3D</button><button type="button" data-stereo-tab="tasks">Решение задач</button><button type="button" data-stereo-tab="construction">Построения</button></div>',
+  '<div class="stereo-layout"><aside class="stereo-controls">',
+  '<section class="stereo-tool-panel active" data-stereo-panel="bodies"><h3>Каталог тел</h3><label class="stereo-field">Геометрическое тело<select id="stereo-solid"></select></label><div class="stereo-params" id="stereo-params"></div><button type="button" class="stereo-primary" id="stereo-build">Построить / пересчитать</button><p class="stereo-help">Параметры модели проверяются математическим ядром. Изменение размеров перестраивает 3D-геометрию.</p></section>',
+  '<section class="stereo-tool-panel" data-stereo-panel="sections" hidden><h3>Секущая плоскость</h3><p class="stereo-help">Уравнение Ax + By + Cz + D = 0. Для многогранников вычисляется топологическая граница; для тел вращения — криволинейное сечение.</p><div class="stereo-input-grid"><label>A<input id="section-A" type="number" step="any" value="0"></label><label>B<input id="section-B" type="number" step="any" value="0"></label><label>C<input id="section-C" type="number" step="any" value="1"></label><label>D<input id="section-D" type="number" step="any" value="-0.4"></label></div><button type="button" class="stereo-primary" id="stereo-section">Построить сечение</button><button type="button" class="stereo-btn" id="stereo-clear-section">Убрать плоскость</button><div class="stereo-result-block" id="section-result">Выберите тело и постройте сечение.</div></section>',
+  '<section class="stereo-tool-panel" data-stereo-panel="planes" hidden><h3>Операции с плоскостью</h3><p class="stereo-help">Плоскость задаётся общим уравнением. Нормаль должна быть ненулевой.</p><div class="stereo-input-grid"><label>A<input id="plane-A" type="number" step="any" value="1"></label><label>B<input id="plane-B" type="number" step="any" value="1"></label><label>C<input id="plane-C" type="number" step="any" value="1"></label><label>D<input id="plane-D" type="number" step="any" value="0"></label></div><button type="button" class="stereo-primary" id="stereo-show-plane">Показать плоскость</button><div class="stereo-result-block" id="plane-result">Плоскость не задана.</div></section>',
+  '<section class="stereo-tool-panel" data-stereo-panel="vectors" hidden><h3>Пространственные векторы</h3><div class="stereo-input-grid stereo-vector-grid"><label>uₓ<input id="vec-ux" type="number" step="any" value="1"></label><label>uᵧ<input id="vec-uy" type="number" step="any" value="2"></label><label>uᶻ<input id="vec-uz" type="number" step="any" value="0"></label><label>vₓ<input id="vec-vx" type="number" step="any" value="0"></label><label>vᵧ<input id="vec-vy" type="number" step="any" value="1"></label><label>vᶻ<input id="vec-vz" type="number" step="any" value="3"></label></div><button type="button" class="stereo-primary" id="stereo-vectors">Вычислить</button><div class="stereo-result-block" id="vector-result"></div></section>',
+  '<section class="stereo-tool-panel" data-stereo-panel="tasks" hidden><h3>Пошаговое решение</h3><label class="stereo-field">Искомая величина<select id="stereo-quantity"><option value="volume">Объём</option><option value="surface">Полная площадь</option><option value="lateral">Боковая площадь</option></select></label><button type="button" class="stereo-primary" id="stereo-solve">Решить по текущей модели</button><div class="stereo-result-block" id="task-result"></div></section>',
+  '<section class="stereo-tool-panel" data-stereo-panel="construction" hidden><h3>Геометрические построения</h3><p class="stereo-help">Создавайте точки и зависимые конструкции. При изменении исходных точек зависимости пересчитываются.</p><div class="stereo-input-grid"><label>x<input id="construction-x" type="number" step="any" value="0"></label><label>y<input id="construction-y" type="number" step="any" value="0"></label><label>z<input id="construction-z" type="number" step="any" value="0"></label></div><button type="button" class="stereo-btn" id="construction-point">Добавить точку</button><div class="stereo-input-grid"><label>Точка A<select id="construction-a"></select></label><label>Точка B<select id="construction-b"></select></label></div><div class="stereo-construction-actions"><button type="button" class="stereo-btn" id="construction-segment">Отрезок AB</button><button type="button" class="stereo-btn" id="construction-midpoint">Середина AB</button><button type="button" class="stereo-btn" id="construction-line">Прямая AB</button></div><div class="stereo-construction-actions"><button type="button" class="stereo-btn" id="construction-undo">Undo</button><button type="button" class="stereo-btn" id="construction-redo">Redo</button><button type="button" class="stereo-btn" id="construction-clear">Очистить</button></div><div class="stereo-result-block" id="construction-list">Точек пока нет.</div></section>',
+  '</aside><section class="stereo-viewport-panel"><div class="stereo-viewport-toolbar"><span>3D-СЦЕНА</span><div><button type="button" data-camera="front">Спереди</button><button type="button" data-camera="top">Сверху</button><button type="button" data-camera="side">Сбоку</button><button type="button" data-camera="isometric">Изометрия</button><button type="button" id="stereo-export-png">PNG</button><button type="button" id="stereo-export-pdf">PDF</button></div></div><div class="stereo-canvas" id="stereo-canvas"><div class="stereo-loading">Создание 3D-сцены…</div></div><div class="stereo-selection" id="stereo-selection">Выберите грань модели, чтобы получить информацию об элементе.</div><div class="stereo-viewport-hint">Вращение — перетаскивание · Масштаб — прокрутка / жест двумя пальцами</div></section>',
+  '<aside class="stereo-properties"><h3>Свойства модели</h3><div id="stereo-metrics" class="stereo-metrics"></div><div class="stereo-subheading">Топология</div><div id="stereo-topology" class="stereo-topology">—</div><div class="stereo-subheading">Последние проекты</div><div id="stereo-recent-projects" class="stereo-recent-projects"></div></aside></div><div class="stereo-status" id="stereo-status" role="status">Математическое ядро готово.</div></div>'
+  ].join('');
+  const $=selector=>host.querySelector(selector),$$=selector=>[...host.querySelectorAll(selector)];
+  let renderer=null,model=null,currentPlane=null,currentSection=null,currentProjectId=null;
+  const workspace=new ConstructionWorkspace();
+  const status=message=>{$('#stereo-status').textContent=message;};
+  const addMetric=(label,value)=>{const row=el('div','stereo-metric');row.append(el('span','',label),el('strong','',value));$('#stereo-metrics').append(row);};
+  function renderProperties(){
+    $('#stereo-metrics').replaceChildren();if(!model)return;
+    for(const [key,value] of Object.entries(model.properties||{}))if(typeof value==='number')addMetric(metricLabels[key]||key,format(value));
+    $('#stereo-topology').textContent=model.kind==='polyhedron'?'Вершины: '+model.vertices.length+' · Рёбра: '+model.edges.length+' · Грани: '+model.faces.length:'Поверхность вращения · Параметрическая модель';
+  }
+  function getParams(){const p={};for(const input of $('#stereo-params').querySelectorAll('input'))p[input.id.replace('param-','')]=Number(input.value);return p;}
+  function buildModel(){
+    try{model=createSolid($('#stereo-solid').value,getParams());renderer?.setSolid(model);renderProperties();$('#stereo-selection').textContent='Модель построена. Нажмите на грань или поверните сцену.';if(currentPlane)renderSection();status('Модель и численные свойства синхронизированы.');}
+    catch(error){status(error.message);$('#stereo-metrics').replaceChildren();addMetric('Ошибка',error.message);}
+  }
+  function renderParams(){
+    const item=SOLID_CATALOG.find(x=>x.id===$('#stereo-solid').value),container=$('#stereo-params');container.replaceChildren();
+    for(const field of item.fields){const label=el('label','stereo-field',labels[field]||field),input=el('input');input.type='number';input.step=field==='n'?'1':'any';input.min=field==='n'?'3':'0.000001';input.id='param-'+field;input.value=defaults[field]??1;label.append(input);container.append(label);}
+    buildModel();
+  }
+  function readPlane(prefix){return createPlaneByEquation(number(prefix+'-A'),number(prefix+'-B'),number(prefix+'-C'),number(prefix+'-D'));}
+  function renderSection(){
+    try{
+      if(!model)buildModel();currentPlane=readPlane('section');renderer.setPlane(currentPlane);
+      currentSection=model.kind==='polyhedron'?intersectPolyhedron(model,currentPlane):intersectCurvedSolid(model,currentPlane);
+      renderer.setSection(currentSection);const result=$('#section-result');result.replaceChildren();
+      const names={polygon:'Многоугольное сечение',circle:'Круговое сечение',curve:'Криволинейное сечение',rectangle:'Прямоугольное сечение',point:'Касание в одной точке',degenerate:'Вырожденное сечение',empty:'Пересечения нет',partial:'Частичное сечение'};
+      result.append(el('strong','',names[currentSection.kind]||currentSection.kind||'Результат'));
+      if(Number.isFinite(currentSection.area))result.append(el('p','', 'Площадь: '+format(currentSection.area)));
+      if(Number.isFinite(currentSection.perimeter))result.append(el('p','', 'Периметр: '+format(currentSection.perimeter)));
+      if(currentSection.vertices)result.append(el('p','', 'Точек границы: '+currentSection.vertices.length));
+      status('Сечение пересчитано по текущей геометрии.');
+    }catch(error){$('#section-result').textContent=error.message;status(error.message);}
+  }
+  function renderWorkspace(){
+    const points=workspace.objects.filter(o=>o.kind==='point'||o.kind==='derived-point');
+    for(const id of ['construction-a','construction-b']){const select=$('#'+id),old=select.value;select.replaceChildren();points.forEach(p=>{const option=el('option','', 'P'+p.id+' ('+format(p.position.x)+', '+format(p.position.y)+', '+format(p.position.z)+')');option.value=p.id;select.append(option);});if(points.some(p=>String(p.id)===old))select.value=old;}
+    const list=$('#construction-list');list.replaceChildren();workspace.objects.forEach(o=>list.append(el('div','stereo-object-row','#'+o.id+' · '+o.kind+(o.position?' · ('+[format(o.position.x),format(o.position.y),format(o.position.z)].join('; ')+')':''))));
+    if(!workspace.objects.length)list.textContent='Построений пока нет.';
+  }
+  function renderVectors(){
+    const u={x:number('vec-ux'),y:number('vec-uy'),z:number('vec-uz')},v={x:number('vec-vx'),y:number('vec-vy'),z:number('vec-vz')},result=$('#vector-result');result.replaceChildren();
+    const dot=dot3(u,v),cross=cross3(u,v),nu=norm3(u),nv=norm3(v);
+    result.append(el('p','', 'u · v = '+format(dot)),el('p','', 'u × v = ('+[cross.x,cross.y,cross.z].map(format).join('; ')+')'),el('p','', '|u| = '+format(nu)+' · |v| = '+format(nv)));
+    if(nu>1e-12&&nv>1e-12)result.append(el('p','', 'Угол: '+format(angleBetween3(u,v)*180/Math.PI)+'°'));
+  }
+  function renderTask(){
+    const result=$('#task-result');result.replaceChildren();
+    try{if(!model)buildModel();const task=solveSolidTask(model.type,model.parameters,$('#stereo-quantity').value);const formula=el('div','stereo-formula',task.formula);result.append(formula);try{katex.render(task.formula,formula,{throwOnError:false,trust:false});}catch{}task.known.forEach(v=>result.append(el('p','',v)));task.steps.forEach((s,i)=>result.append(el('p','',String(i+1)+'. '+s)));result.append(el('strong','stereo-answer','Ответ: '+format(task.value)+' '+task.unit));}
+    catch(error){result.textContent=error.message;}
+  }
+  async function renderProjects(){
+    const projects=await listProjects(),recent=$('#stereo-recent-projects');recent.replaceChildren();
+    projects.slice(0,4).forEach(p=>{const b=el('button','stereo-project-link',p.name);b.type='button';b.addEventListener('click',()=>openProject(p.id));recent.append(b);});
+    if(!projects.length)recent.textContent='Пока нет.';
+  }
+  async function saveCurrent(){
+    if(!model)buildModel();const name=prompt('Название проекта','Моя стереометрия')||'Моя стереометрия';
+    currentProjectId=await saveProject({id:currentProjectId||undefined,name,type:'stereometry',solid:{type:model.type,parameters:model.parameters},plane:currentPlane?{A:number('section-A'),B:number('section-B'),C:number('section-C'),D:number('section-D')}:null,workspace:workspace.serialize()});
+    status('Проект сохранён в локальной базе данных.');await renderProjects();
+  }
+  async function openProject(id){
+    const p=await loadProject(id);if(!p)throw new Error('Проект не найден');currentProjectId=id;
+    $('#stereo-solid').value=p.solid.type;renderParams();for(const [k,v] of Object.entries(p.solid.parameters||{})){const input=$('#param-'+k);if(input)input.value=v;}
+    buildModel();if(p.workspace)workspace.restore(p.workspace);renderWorkspace();
+    if(p.plane){for(const [k,v] of Object.entries(p.plane)){const input=$('#section-'+k);if(input)input.value=v;}renderSection();}
+    status('Проект открыт. Параметры и построения восстановлены.');
+  }
+  async function exportPdf(){
+    const {jsPDF}=await import('jspdf'),canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1600;const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#101114';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#ffffff';ctx.font='bold 54px Arial';ctx.fillText('IZIMAT 3.0 PRO',60,90);ctx.font='36px Arial';ctx.fillText('Пространственная геометрия',60,150);
+    ctx.drawImage(renderer.renderer.domElement,60,205,1080,720);let y=1000;ctx.font='30px Arial';ctx.fillText('Тело: '+$('#stereo-solid').selectedOptions[0].text,60,y);y+=55;
+    for(const [key,value] of Object.entries(model.properties||{}))if(typeof value==='number'){ctx.fillText((metricLabels[key]||key)+': '+format(value),60,y);y+=48;}
+    if(currentSection){ctx.fillText('Сечение: '+(currentSection.kind||'нет'),60,y);y+=48;if(Number.isFinite(currentSection.area))ctx.fillText('Площадь сечения: '+format(currentSection.area),60,y);}
+    const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});doc.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297);doc.save('izimat-stereometry.pdf');
+  }
+  function setTab(name){
+    $$('[data-stereo-tab]').forEach(b=>b.classList.toggle('active',b.dataset.stereoTab===name));
+    $$('[data-stereo-panel]').forEach(p=>{p.hidden=p.dataset.stereoPanel!==name;p.classList.toggle('active',!p.hidden);});
+  }
+  try{
+    renderer=new Geometry3DRenderer($('#stereo-canvas'),{onSelect:item=>$('#stereo-selection').textContent='Выбран элемент: '+item.kind+(item.faceIndex===null?'':' №'+(item.faceIndex+1))+' · ('+[item.point.x,item.point.y,item.point.z].map(format).join('; ')+')'});
+  }catch(error){$('#stereo-canvas').textContent='Не удалось создать WebGL-сцену: '+error.message;status('Проверьте поддержку WebGL в браузере.');}
+  SOLID_CATALOG.forEach(item=>{const option=el('option','',item.name);option.value=item.id;$('#stereo-solid').append(option);});
+  $('#stereo-solid').addEventListener('change',renderParams);$('#stereo-build').addEventListener('click',buildModel);$('#stereo-params').addEventListener('change',buildModel);
+  $$('[data-stereo-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.stereoTab)));
+  $$('[data-camera]').forEach(b=>b.addEventListener('click',()=>renderer?.setCamera(b.dataset.camera)));
+  $('#stereo-section').addEventListener('click',renderSection);$('#stereo-clear-section').addEventListener('click',()=>{renderer?.clearPlane();currentPlane=null;currentSection=null;$('#section-result').textContent='Плоскость и сечение удалены.';});
+  $('#stereo-show-plane').addEventListener('click',()=>{try{const p=readPlane('plane');renderer.setPlane(p);$('#plane-result').textContent='Нормаль: ('+[p.normal.x,p.normal.y,p.normal.z].map(format).join('; ')+') · D = '+format(p.D);status('Плоскость построена.');}catch(error){$('#plane-result').textContent=error.message;}});
+  $('#stereo-vectors').addEventListener('click',renderVectors);$('#stereo-solve').addEventListener('click',renderTask);
+  $('#construction-point').addEventListener('click',()=>{try{workspace.addPoint(number('construction-x'),number('construction-y'),number('construction-z'));renderWorkspace();status('Точка добавлена.');}catch(error){status(error.message);}});
+  const selectedIds=()=>[Number($('#construction-a').value),Number($('#construction-b').value)];
+  $('#construction-segment').addEventListener('click',()=>{try{workspace.addSegment(...selectedIds());renderWorkspace();}catch(e){status(e.message);}});
+  $('#construction-midpoint').addEventListener('click',()=>{try{workspace.addMidpoint(...selectedIds());renderWorkspace();}catch(e){status(e.message);}});
+  $('#construction-line').addEventListener('click',()=>{try{workspace.addLine(...selectedIds());renderWorkspace();}catch(e){status(e.message);}});
+  $('#construction-undo').addEventListener('click',()=>{workspace.undo();renderWorkspace();});$('#construction-redo').addEventListener('click',()=>{workspace.redo();renderWorkspace();});$('#construction-clear').addEventListener('click',()=>{workspace.clear();renderWorkspace();});
+  $('#stereo-save').addEventListener('click',()=>saveCurrent().catch(e=>status(e.message)));
+  $('#stereo-export-json').addEventListener('click',async()=>{try{if(!model)buildModel();const id=currentProjectId||await saveProject({type:'stereometry',name:'Экспорт',solid:{type:model.type,parameters:model.parameters},workspace:workspace.serialize()});download('izimat-project.json',new Blob([await exportProject(id)],{type:'application/json'}));}catch(e){status(e.message);}});
+  $('#stereo-import-json').addEventListener('click',()=>$('#stereo-import-file').click());
+  $('#stereo-import-file').addEventListener('change',async e=>{try{const id=await importProject(await e.target.files[0].text());await openProject(id);await renderProjects();}catch(error){status(error.message);}});
+  $('#stereo-export-png').addEventListener('click',()=>{try{renderer.render();renderer.renderer.domElement.toBlob(blob=>{if(blob)download('izimat-3d.png',blob);});}catch(e){status(e.message);}});
+  $('#stereo-export-pdf').addEventListener('click',()=>exportPdf().catch(e=>status(e.message)));
+  renderParams();renderWorkspace();renderProjects().catch(e=>status(e.message));renderVectors();
+  return {dispose:()=>renderer?.dispose(),workspace};
+}
