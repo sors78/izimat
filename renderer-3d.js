@@ -19,7 +19,7 @@ export class Geometry3DRenderer {
     const fill=new THREE.DirectionalLight(0xffffff,0.85);fill.position.set(-5,4,3);this.scene.add(fill);
     const grid=new THREE.GridHelper(12,24,0x8c929d,0x555b65);grid.rotation.x=Math.PI/2;grid.position.z=-0.015;grid.material.transparent=true;grid.material.opacity=.35;this.scene.add(grid);
     const axes=new THREE.AxesHelper(3);axes.rotation.x=Math.PI/2;this.scene.add(axes);
-    this.scene.add(this.solidRoot);this.planeObjects=new Map();this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();
+    this.scene.add(this.solidRoot);this.constructionRoot=new THREE.Group();this.scene.add(this.constructionRoot);this.planeObjects=new Map();this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();
     this.transform=new TransformControls(this.camera,this.renderer.domElement);this.scene.add(this.transform.getHelper());
     this.transform.addEventListener('dragging-changed',e=>{this.controls.enabled=!e.value;});
     this.renderer.domElement.addEventListener('pointerup',e=>this._pick(e));
@@ -51,6 +51,24 @@ export class Geometry3DRenderer {
     this.clearSolid();this.model=model;
     const group=model.kind==='polyhedron'?this._meshFromPolyhedron(model):this._meshFromCurved(model);
     this.solidRoot.add(group);this.fitCamera();this.render();
+  }
+  setConstructionObjects(objects=[]) {
+    for(const child of [...this.constructionRoot.children])this._remove(child);this.constructionRoot.clear();
+    const byId=new Map(objects.map(o=>[o.id,o]));
+    const pointMesh=p=>{const mesh=new THREE.Mesh(new THREE.SphereGeometry(.065,12,8),new THREE.MeshBasicMaterial({color:0xff9a4a}));mesh.position.set(p.x,p.y,p.z);return mesh;};
+    for(const object of objects){
+      if(object.kind==='point'||object.kind==='derived-point'){this.constructionRoot.add(pointMesh(object.position));continue;}
+      if(object.kind==='segment'||object.kind==='line'||object.kind==='derived-line'||object.kind==='vector'){
+        const a=object.kind==='vector'?object.origin:object.kind==='segment'?byId.get(object.parents[0])?.position:object.point;
+        const b=object.kind==='vector'?{x:a.x+object.components.x,y:a.y+object.components.y,z:a.z+object.components.z}:object.kind==='segment'?byId.get(object.parents[1])?.position:null;
+        if(!a)continue;const direction=object.kind==='segment'?new THREE.Vector3(b.x-a.x,b.y-a.y,b.z-a.z):new THREE.Vector3(object.direction?.x??0,object.direction?.y??0,object.direction?.z??0);
+        const start=new THREE.Vector3(a.x,a.y,a.z),end=object.kind==='segment'?new THREE.Vector3(b.x,b.y,b.z):start.clone().add(direction.normalize().multiplyScalar(5));
+        const points=object.kind==='segment'?[start,end]:[start.clone().addScaledVector(direction.clone().normalize(),-5),end];
+        this.constructionRoot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:object.kind==='vector'?0x24b58a:0xe5a34c})));continue;
+      }
+      if(object.kind==='circle'){const geometry=new THREE.CircleGeometry(object.radius,64),mesh=new THREE.LineLoop(new THREE.EdgesGeometry(geometry),new THREE.LineBasicMaterial({color:0x24b58a}));mesh.position.set(object.center.x,object.center.y,object.center.z);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(object.normal.x,object.normal.y,object.normal.z));this.constructionRoot.add(mesh);}
+    }
+    this.render();
   }
   setPlane(plane,{id='default',size=8,opacity=.19,color=0x5d9ee8}={}){
     if(this.planeObjects.has(id)){this._remove(this.planeObjects.get(id));this.planeObjects.delete(id);}const n=new THREE.Vector3(plane.normal.x,plane.normal.y,plane.normal.z);
